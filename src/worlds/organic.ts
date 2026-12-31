@@ -1,0 +1,345 @@
+import { random, type World, type Frame, clamp } from "../model";
+const { sin, cos, PI } = Math;
+const tau = PI * 2;
+type C = CanvasRenderingContext2D;
+function dot(
+  g: C,
+  x: number,
+  y: number,
+  r: number,
+  color: string | CanvasGradient,
+) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, tau);
+  g.fill();
+}
+function glow(g: C, x: number, y: number, r: number, color: string) {
+  const l = g.createRadialGradient(x, y, 0, x, y, r);
+  l.addColorStop(0, color);
+  l.addColorStop(1, color.slice(0, 7) + "00");
+  dot(g, x, y, r, l);
+}
+export function forest(): World {
+  return {
+    draw({ ctx: g, w, h, a, c, t, p, touches, budget }) {
+      const size = Math.min(w, h),
+        rnd = random(c.seed),
+        energy = a.energy;
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, "#030415");
+      sky.addColorStop(0.54, p[3] + "88");
+      sky.addColorStop(1, "#030415");
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, h);
+      const cx = w * 0.5 + sin(t * 0.19) * size * 0.05 * c.camera;
+      glow(g, cx, h * 0.35, size * 0.48, p[2] + "a0");
+      glow(g, cx, h * 0.32, size * 0.25, p[1]);
+      dot(g, cx, h * 0.32, size * (0.108 + 0.007 * energy), "#fffada");
+      for (let i = 0; i < 110; i++) {
+        const x = rnd() * w,
+          y = rnd() * h * 0.7;
+        dot(g, x, y, rnd() * 1.6, p[1] + "8a");
+      }
+      function branch(
+        x: number,
+        y: number,
+        l: number,
+        angle: number,
+        d: number,
+        tint: string,
+      ) {
+        const u = x + sin(angle) * l,
+          v = y - cos(angle) * l;
+        g.strokeStyle = tint;
+        g.lineWidth = l * (0.026 + d * 0.016);
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(x, y);
+        g.quadraticCurveTo(
+          x + sin(angle - 0.28) * l * 0.8,
+          y - cos(angle) * l * 0.46,
+          u,
+          v,
+        );
+        g.stroke();
+        if (d > 0) {
+          branch(u, v, l * 0.74, angle + 0.19 + rnd() * 0.55, d - 1, tint);
+          branch(u, v, l * 0.79, angle - 0.23 - rnd() * 0.53, d - 1, tint);
+        } else {
+          g.save();
+          g.translate(u, v);
+          g.rotate(angle + sin(t * 0.6 + y) * (0.31 + a.mid * 0.25));
+          g.fillStyle = p[rnd() < 0.65 ? 0 : 4] + "70";
+          g.beginPath();
+          g.ellipse(0, -l * 0.25, l * 0.18, l * 0.64, 0, 0, tau);
+          g.fill();
+          g.restore();
+        }
+      }
+      for (let i = 0; i < 20; i++) {
+        const x = rnd() * w;
+        branch(
+          x,
+          h * 0.68,
+          h * (0.062 + 0.052 * rnd() + Math.abs(x / w - 0.5) * 0.31),
+          sin(i + t * 0.32) * 0.19,
+          4,
+          "#060f23aa",
+        );
+      }
+      for (const dir of [-1, 1]) {
+        branch(
+          w * (0.5 + 0.44 * dir),
+          h * 0.92,
+          h * 0.4,
+          -dir * 0.09 + sin(t * 0.32) * 0.026,
+          Math.round(5 + Math.min(2, (c.auto ? 1 : c.complexity) * budget)),
+          "#07041b",
+        );
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = rnd() * w;
+        g.fillStyle = i < 5 ? "#0e1329" : "#060918";
+        g.beginPath();
+        g.ellipse(x, h * (0.84 + i * 0.024), w * 0.68, h * 0.22, 0, 0, tau);
+        g.fill();
+      }
+      function plant(
+        x: number,
+        y: number,
+        l: number,
+        index: number,
+        flower: boolean,
+      ) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(0.18 * sin(t * 0.76 + index) + 0.1 * sin(t + index) * a.voice);
+        g.scale(l, l);
+        const color = p[index % 5],
+          bulb = 1 + a.bass * 0.09;
+        g.beginPath();
+        g.moveTo(-0.08, 0);
+        g.bezierCurveTo(0.06, -0.36, -0.14, -0.6, -0.03, -1);
+        g.lineTo(0.033, -1);
+        g.bezierCurveTo(-0.05, -0.6, 0.15, -0.3, 0.08, 0);
+        const stem = g.createLinearGradient(0, -1, 0, 0);
+        stem.addColorStop(0, p[1]);
+        stem.addColorStop(1, p[3] + "16");
+        g.fillStyle = stem;
+        g.fill();
+        g.translate(0, -1);
+        g.scale(bulb, bulb);
+        glow(g, 0, 0, 1.1, color + "67");
+        if (flower) {
+          g.rotate(t * 0.17 + index);
+          for (let j = 0; j < 12; j++) {
+            g.rotate(tau / 12);
+            g.beginPath();
+            g.ellipse(0, -0.17, 0.066, 0.22 + a.voice * 0.09, 0, 0, tau);
+            g.fillStyle = color + "a9";
+            g.fill();
+          }
+          dot(g, 0, 0, 0.11, "#ffedaa");
+        } else {
+          g.beginPath();
+          g.ellipse(0, 0, 0.59, 0.126, 0, 0, tau);
+          g.fillStyle = p[1];
+          g.fill();
+          for (let j = -12; j <= 12; j++) {
+            g.strokeStyle = color + "ad";
+            g.lineWidth = 0.009;
+            g.beginPath();
+            g.moveTo(0, 0.094);
+            g.lineTo(j * 0.048, -0.028);
+            g.stroke();
+          }
+          const cap = g.createLinearGradient(0, -0.55, 0, 0.06);
+          cap.addColorStop(0, p[1]);
+          cap.addColorStop(0.35, color);
+          cap.addColorStop(0.87, p[3]);
+          cap.addColorStop(1, p[1]);
+          g.beginPath();
+          g.moveTo(-0.61, 0);
+          g.bezierCurveTo(-0.28, -0.71, 0.27, -0.71, 0.61, 0);
+          g.quadraticCurveTo(0, 0.112, -0.61, 0);
+          g.fillStyle = cap;
+          g.fill();
+          for (let j = 0; j < 18; j++)
+            dot(
+              g,
+              0.4 * sin(j * 21) * (0.5 + j / 30),
+              -0.39 + j * 0.021,
+              0.023 + 0.014 * sin(j * 41),
+              "#fffdde99",
+            );
+        }
+        g.restore();
+      }
+      for (let j = 0; j < 32 * c.density * budget; j++) {
+        const x = rnd() * w;
+        plant(
+          x,
+          h * (0.657 + 0.14 * rnd()),
+          size * (0.027 + 0.13 * rnd()) * (0.25 + Math.abs(x / w - 0.5) * 2.3),
+          j,
+          j % 3 === 0,
+        );
+      }
+      plant(0.24 * w, h * 0.81, size * 0.285, 2, false);
+      plant(0.8 * w, h * 0.84, size * 0.31, 0, false);
+      touches.forEach((m) =>
+        plant(
+          m.x * w,
+          m.y * h,
+          size *
+            0.19 *
+            clamp((t - m.t) * 4 + 0.01) *
+            clamp(5 - t + m.t) *
+            m.force,
+          7,
+          true,
+        ),
+      );
+      g.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 130 * budget * c.density; i++) {
+        const x = w * rnd() + sin(i + t * 0.55) * 20,
+          y = rnd() * h * 0.8 + cos(i + t) * 14,
+          r = (1 + sin(t * 1.3 + i) * 0.54) * (1 + energy);
+        glow(g, x, y, r * 7, p[0] + "6a");
+        dot(g, x, y, r, p[1]);
+      }
+    },
+  };
+}
+export function organism(): World {
+  return {
+    draw({ ctx: g, w, h, c, p, t, a, touches, budget }) {
+      const R = Math.min(w, h) * 0.24,
+        rand = random(c.seed);
+      const cx = w * 0.5 + R * 0.09 * sin(t * 0.5) * c.camera,
+        cy = h * 0.45;
+      glow(g, cx, cy, R * 2.5, p[3] + "65");
+      g.globalCompositeOperation = "lighter";
+      const arms = Math.round(12 + c.complexity * 9);
+      for (let i = 0; i < arms; i++) {
+        const angle = (i * tau) / arms + t * 0.076;
+        const length = R * (0.98 + 0.6 * rand() + a.energy * 0.28);
+        const shade = p[i % 5];
+        for (let j = 0; j < 6 * budget; j++) {
+          g.strokeStyle = shade + (j ? "39" : "ab");
+          g.lineWidth = j ? 0.7 : 1.3;
+          g.beginPath();
+          for (let s = 0; s <= 70; s++) {
+            const f = s / 70,
+              u =
+                angle +
+                0.6 * f * sin(f * 6 + i + t * 0.7) +
+                0.23 * sin(f * 4 + t * 0.64) +
+                j * 0.014;
+            const d = R * 0.59 + length * f;
+            let x = cx + d * cos(u),
+              y = cy + d * sin(u);
+            for (const m of touches.slice(-3)) {
+              const k =
+                Math.exp(
+                  -Math.hypot(x - w * m.x, y - h * m.y) / R - (t - m.t),
+                ) *
+                0.86 *
+                m.force;
+              x += (m.x * w - x) * k;
+              y += (m.y * h - y) * k;
+            }
+            g.lineTo(x, y);
+            if (!j && s % 4 === 0) {
+              g.fillStyle = shade + "aa";
+              g.fillRect(x, y, 2.2, 2.2);
+            }
+          }
+          g.stroke();
+        }
+      }
+      g.translate(cx, cy);
+      g.rotate(0.1 * t);
+      for (let k = 0; k < 3; k++) {
+        const lines = Math.round((44 + 34 * c.density) * budget);
+        for (let j = 0; j < lines; j++) {
+          const f = j / lines,
+            rad = R * (1 - 0.31 * k) * (0.78 + f * 0.31) * (1 + 0.1 * a.bass);
+          g.strokeStyle =
+            p[(k + Math.floor(2 * f)) % 5] + (j % 10 ? "29" : "80");
+          g.lineWidth = 0.8;
+          g.beginPath();
+          for (let i = 0; i <= 256; i++) {
+            const u = (i * tau) / 256,
+              b = sin((5 + (c.seed % 4)) * u + t * 0.54 + k + f * 4);
+            const r =
+              rad *
+              (1 +
+                0.16 * b +
+                0.096 * cos(17 * u - t * 0.77 + f * 4) +
+                (0.029 + a.treble * 0.021) * sin(47 * u + f * 6 + t));
+            g.lineTo(cos(u) * r, sin(u) * r);
+          }
+          g.stroke();
+        }
+      }
+      for (let j = 0; j < 10; j++) {
+        const x = R * 0.29 * cos((j * tau) / 10),
+          y = R * 0.29 * sin((j * tau) / 10);
+        glow(g, x, y, R * (0.12 + a.voice * 0.1), p[2]);
+        dot(g, x, y, R * 0.025, p[1]);
+      }
+      glow(g, 0, 0, R * (0.31 + a.energy * 0.12), p[0]);
+      dot(g, 0, 0, R * 0.077, "white");
+      for (let i = 0; i < 1100 * budget * c.density; i++) {
+        const d = R * (0.4 + rand() * 2.2),
+          u = rand() * tau;
+        dot(g, d * cos(u), d * sin(u), rand() * 1.23, p[i % 5] + "aa");
+      }
+    },
+  };
+}
+export function silkFallback({
+  ctx: g,
+  w,
+  h,
+  p,
+  c,
+  a,
+  t,
+  touches,
+  budget,
+}: Frame) {
+  const r = random(c.seed);
+  g.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 340 * budget; i++) {
+    const j = i % 4,
+      f = r() - 0.5;
+    g.strokeStyle = p[j + Math.floor(r() * 2)] + "24";
+    g.lineWidth = r() * 1.4;
+    g.beginPath();
+    for (let x = 0; x <= w + 6; x += 6) {
+      const u = x / w,
+        y =
+          h *
+          (0.42 +
+            0.135 * sin(7 * u + t * 0.28 + f * 2) +
+            0.18 * f +
+            0.08 * cos(u * 12 + j + t * 0.74) +
+            0.064 * sin(t + u * 6 + j) * (a.bass + 1));
+      const d = touches.reduce(
+        (s, m) =>
+          s +
+          h *
+            0.24 *
+            Math.exp(-Math.abs(m.x - u) * 12 - (t - m.t)) *
+            m.force *
+            (m.y - 0.5),
+        0,
+      );
+      g.lineTo(x, y + d);
+    }
+    g.stroke();
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#461b3e"/><stop offset=".34" stop-color="#ea603e"/><stop offset=".65" stop-color="#ffb54e"/><stop offset="1" stop-color="#592143"/></linearGradient>
+<radialGradient id="sun"><stop stop-color="#fffacf"/><stop offset=".48" stop-color="#ffe28c"/><stop offset=".5" stop-color="#ffcb56" stop-opacity=".7"/><stop offset="1" stop-color="#ff7930" stop-opacity="0"/></radialGradient>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#ff9549"/><stop offset=".4" stop-color="#ae3b43"/><stop offset="1" stop-color="#200d2c"/></linearGradient>
+<filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="4" stitchTiles="stitch"/></filter>
+</defs>
+<rect width="120" height="120" fill="url(#sky)"/><circle cx="60" cy="51" r="57" fill="url(#sun)"/>
+<path fill="#a93c41" d="M0 51L29 59 49 69 75 61 103 46 120 43V85H0"/>
+<path fill="#501639" d="M0 41L14 47 27 58 35 61 45 69 62 72 74 67 86 65 101 55 120 49V85H0"/>
+<path fill="url(#water)" d="M0 73H120V120H0Z"/><path fill="#ffc46d" d="M48 73h22l-6 2 8 2-24 2 17-3zm1 9 24-1-18 3 12 2-20 1 12-3zm2 8 22-1-16 2 8 2-18 1z"/>
+<path fill="#180c27" d="M0 58L25 67 37 75 14 76 32 79 0 82M120 55L94 72 79 78 106 78 93 82 120 86M0 86L48 97 12 99 60 107 96 97 78 96 120 87V120H0"/>
+<rect width="120" height="120" filter="url(#n)" opacity=".22" style="mix-blend-mode:overlay"/></svg>

@@ -1,0 +1,164 @@
+import { assetURL } from "./assets";
+import { get, set, keys, del } from "idb-keyval";
+import { empty, clamp, type Config } from "./model";
+import { interpret, type Report } from "./analysis";
+export class Music {
+  volume = 0.78;
+  el = new Audio(assetURL("solar-drift.mp3"));
+  context?: AudioContext;
+  meter?: AudioWorkletNode;
+  analyser?: AnalyserNode;
+  monitor?: GainNode;
+  mix?: MediaStreamAudioDestinationNode;
+  spectrum = new Uint8Array(2048);
+  rms = 0;
+  last = 0;
+  transient = 0;
+  report?: Report;
+  a = { ...empty };
+  worker?: Worker;
+  job = 0;
+  async connect() {
+    if (!this.context) {
+      const ac = (this.context = new AudioContext());
+      const source = ac.createMediaElementSource(this.el);
+      const node = (this.analyser = ac.createAnalyser());
+      node.fftSize = 4096;
+      node.smoothingTimeConstant = 0.68;
+      this.monitor = ac.createGain();
+      source.connect(node).connect(this.monitor).connect(ac.destination);
+      if (ac.createMediaStreamDestination) {
+        this.mix = ac.createMediaStreamDestination();
+        node.connect(this.mix);
+      }
+      ac.audioWorklet
+        ?.addModule(assetURL("meter.js"))
+        .then(() => {
+          this.meter = new AudioWorkletNode(ac, "level-meter", {
+            numberOfOutputs: 0,
+          });
+          this.meter.port.onmessage = (e) => {
+            this.rms = e.data;
+            this.transient = Math.max(
+              this.transient,
+              clamp((this.rms - this.last) * 6),
+            );
+            this.last = this.last * 0.84 + this.rms * 0.16;
+          };
+          node.connect(this.meter);
+        })
+        .catch(() => {});
+    }
+    if (this.context.state !== "running") await this.context.resume();
+  }
+  async analyze(file?: File) {
+    const job = ++this.job;
+    this.report = undefined;
+    this.worker?.terminate();
+    this.a = { ...empty };
+    if (!file) {
+      const r: Report = await (await fetch(assetURL("demo.json"))).json();
+      if (this.job === job) return (this.report = r);
+      return;
+    }
+    const buffer = await file.arrayBuffer();
+    const id = crypto.subtle
+      ? "fft-v1:" +
+        Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
+        ).join("-")
+      : null;
+    const cached = id
+      ? await get<Report>(id).catch(() => undefined)
+      : undefined;
+    if (job !== this.job) return;
+    if (cached) return (this.report = cached);
+    const audio = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(
+      buffer,
+    );
+    if (job !== this.job) return;
+    const samples = audio.getChannelData(0).slice();
+    if (audio.numberOfChannels > 1) {
+      const right = audio.getChannelData(1);
+      for (let j = 0; j < samples.length; j++)
+        samples[j] = (samples[j] + right[j]) * 0.5;
+    }
+    const report = await new Promise<Report>((resolve, reject) => {
+      const worker = (this.worker = new Worker(
+        new URL("./analyze.worker.ts", import.meta.url),
+        { type: "module" },
+      ));
+      worker.onmessage = (e) => {
+        worker.terminate();
+        resolve(e.data);
+      };
+      worker.onerror = reject;
+      worker.postMessage({ rate: audio.sampleRate, samples }, [samples.buffer]);
+    });
+    if (job !== this.job) return;
+    if (id)
+      keys<string>()
+        .then(async (list) => {
+          const old = list.filter((k) => k.startsWith("fft-"));
+          if (old.length >= 6) await del(old[0]);
+          await set(id, report);
+        })
+        .catch(() => {});
+    return (this.report = report);
+  }
+  read(c: Config, dt: number) {
+    if (!this.analyser || this.el.paused) return this.a;
+    const s = this.spectrum,
+      bin = this.context!.sampleRate / 4096;
+    this.analyser.getByteFrequencyData(s);
+    const band = (lo: number, hi: number) => {
+      let sum = 0,
+        count = 0;
+      for (let i = Math.ceil(lo / bin); i < hi / bin && i < s.length; i++) {
+        sum += s[i] ** 2;
+        count++;
+      }
+      return clamp(Math.sqrt(sum / (count || 1)) / 228);
+    };
+    const bands = [
+      band(20, 65),
+      band(65, 200),
+      band(200, 3000),
+      band(3000, 12000),
+    ];
+    const a = interpret(
+      this.report,
+      this.el.currentTime,
+      this.el.duration,
+      bands,
+      this.meter ? this.rms : bands[1] * 0.14,
+      this.transient,
+    );
+    this.transient *= 0.4;
+    a.voice *= c.vocal;
+    a.onset *= c.rhythm;
+    a.beat *= c.rhythm;
+    a.bass = (a.bass * 0.55 + a.sub * 0.25 + a.beat * 0.2) * c.rhythm;
+    for (const key of Object.keys(a) as (keyof typeof a)[]) {
+      if (["character", "colorShift", "arc"].includes(key)) {
+        this.a[key] +=
+          ((c.auto ? a[key] : 0) - this.a[key]) * (1 - Math.exp(-dt / 2.4));
+      } else if (
+        ["phase", "tempo", "section", "pitch", "progress"].includes(key)
+      )
+        this.a[key] = a[key];
+      else {
+        const tau = ["beat", "onset"].includes(key)
+          ? 0.065
+          : ["tone", "voice", "calm", "tension"].includes(key)
+            ? 0.48
+            : 0.16;
+        const value = clamp(a[key] * c.sensitivity, 0, c.safe ? 0.6 : 1.4);
+        this.a[key] +=
+          (value - this.a[key]) *
+          (1 - Math.exp(-dt / (tau * c.fluidity * (c.safe ? 3 : 1))));
+      }
+    }
+    return this.a;
+  }
+}
