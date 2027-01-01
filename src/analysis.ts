@@ -8,6 +8,16 @@ function distribution(xs: number[]) {
   return (q: number) => sorted[Math.floor((xs.length - 1) * q)] || 0;
 }
 export type Report = ReturnType<typeof analyze>;
+// Deployment can encounter analysis cached by the earlier PWA at the same origin.
+// Never feed a legacy report into the new director or renderer.
+export function isCurrentReport(value: unknown): value is Report {
+  if (!value || typeof value !== "object") return false;
+  const r = value as Record<string, unknown>;
+  return typeof r.fps === "number" && Number.isFinite(r.fps) && r.fps > 0 &&
+    typeof r.hop === "number" && Number.isFinite(r.hop) && r.hop > 0 &&
+    ["wave", "grid", "windows", "cues", "phrases", "blocks", "voice", "beats",
+      "energy", "onsets", "pitch", "tone", "texture", "bass"].every(k => Array.isArray(r[k]));
+}
 export function analyze(samples: Float32Array, rate: number) {
   const N = 2048,
     step = 512,

@@ -13,7 +13,7 @@ import { families } from "./genome";
 import { time, type Config } from "./model";
 import type { Tape } from "./journey";
 export const thumb = (scene: number, style = 0, live = false) =>
-  assetURL(scene + (style ? "-b" : "") + (live ? ".webp" : ".jpg"));
+  assetURL("release-0.1/" + scene + (style ? "-b" : "") + (live ? ".webp" : ".jpg"));
 export function Gallery({
   c,
   select,

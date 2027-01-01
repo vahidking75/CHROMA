@@ -1232,7 +1232,7 @@ video {
 }
 
 .stage:has(canvas:not([data-ready])) {
-  background: #040406 url(/0.jpg) center/cover no-repeat;
+  background: #040406 url(/release-0.1/0.jpg) center/cover no-repeat;
 }
 .stage canvas:not([data-ready]) {
   opacity: 0;

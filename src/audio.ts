@@ -1,7 +1,7 @@
 import { assetURL } from "./assets";
 import { get, set, keys, del } from "idb-keyval";
 import { empty, clamp, type Config } from "./model";
-import { interpret, type Report } from "./analysis";
+import { interpret, isCurrentReport, type Report } from "./analysis";
 export class Music {
   volume = 0.78;
   el = new Audio(assetURL("solar-drift.mp3"));
@@ -63,7 +63,10 @@ export class Music {
     this.worker?.terminate();
     this.a = { ...empty };
     if (!file) {
-      const r: Report = await (await fetch(assetURL("demo.json"))).json();
+      const response = await fetch(assetURL("release-0.1/demo.json"));
+      if (!response.ok) throw new Error("Demo analysis unavailable");
+      const r: unknown = await response.json();
+      if (!isCurrentReport(r)) throw new Error("Incompatible demo analysis");
       if (this.job === job) return (this.report = r);
       return;
     }
@@ -80,7 +83,7 @@ export class Music {
     if (job !== this.job) return;
     this.trackId =
       id?.split(":")[1] ?? [file.name, file.size, file.lastModified].join("-");
-    if (cached) return (this.report = cached);
+    if (isCurrentReport(cached)) return (this.report = cached);
     const audio = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(
       buffer,
     );
