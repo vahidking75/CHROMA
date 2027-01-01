@@ -1,28 +1,34 @@
-export const worlds = [
-  "Liquid Consciousness",
-  "Infinite Dreamscape",
-  "The Living Forest",
-  "Cosmic Organism",
-  "Synesthetic Canvas",
-  "The Dancing Dimension",
-];
+import { families } from "./genome";
+import type { Direction } from "./director";
+export const worlds = families.map((f) => f.name);
 export const hints = [
   "Drag to swirl the pigment",
   "Drag to steer • Tap to release a glider",
   "Touch to plant a luminous bloom",
   "Drag to pull the tendrils",
   "Paint with your fingertips",
-  "Touch a dancer to lead the next phrase",
+  "Tap a performer to pass the moon",
+  "Drag to unfold • Hold to split the sculpture",
+  "Hold to feed • Bring two colonies together",
 ];
 export const palettes = [
-  ["Solar Flare", "#ff431a", "#ffae48", "#ff3477", "#8242ff", "#478aff"],
+  ["Solar Flare", "#ff481b", "#ffc776", "#ea385f", "#7354fa", "#53d7ea"],
   ["Lagoon", "#00fdcc", "#beffdc", "#24baee", "#1868ff", "#683eff"],
   ["Orchid", "#ff36ad", "#ffbca7", "#ba16e7", "#6d43fc", "#5bfafa"],
   ["Ember", "#ff3010", "#ffe687", "#ff7e20", "#e92742", "#8c2780"],
   ["Verdant", "#c2ff03", "#fcffe2", "#32db68", "#009886", "#33f6f8"],
   ["Moonstone", "#d4e4f9", "#ffffff", "#92afd9", "#5a6e98", "#e7f2ff"],
+  ["Ochre & indigo", "#b95034", "#ffe3ad", "#c2965d", "#202e54", "#718e8f"],
+  ["Verdigris", "#49c3ac", "#f8e7bb", "#cd7857", "#135357", "#75a1ac"],
+  ["Pearl", "#ddd5c1", "#fff8ea", "#afa694", "#645f66", "#a59da4"],
+  ["Wild rose", "#cd655d", "#f9dbac", "#e69378", "#713c61", "#668e89"],
 ];
 export const defaults = {
+  style: 0,
+  nature: 0,
+  surprise: 1,
+  evolution: 1,
+  discovery: false,
   scene: 0,
   palette: 0,
   seed: 42,
@@ -48,6 +54,16 @@ export const defaults = {
 };
 export type Config = typeof defaults;
 export const empty = {
+  lowMid: 0,
+  upperMid: 0,
+  down: 0,
+  anticipation: 0,
+  resolution: 0,
+  mystery: 0,
+  playful: 0,
+  space: 0,
+  intimacy: 0,
+  electronic: 0,
   character: 0,
   colorShift: 0,
   arc: 0,
@@ -85,6 +101,7 @@ export interface Touch {
   id: number;
 }
 export interface Frame {
+  d: Direction;
   ctx: CanvasRenderingContext2D;
   w: number;
   h: number;
@@ -100,12 +117,7 @@ export interface World {
   draw(f: Frame): void;
   dispose?(): void;
 }
-export function random(seed: number) {
-  return () => {
-    seed = (Math.imul(1664525, seed) + 1013904223) | 0;
-    return (seed >>> 0) / 4294967296;
-  };
-}
+export { random } from "./random";
 export const clamp = (x: number, min = 0, max = 1) =>
   Math.max(min, Math.min(max, x));
 export const time = (n: number) =>

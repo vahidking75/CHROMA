@@ -1,3 +1,8 @@
+import { geometry } from "./worlds/geometry";
+import { Director, type Direction } from "./director";
+import { Gestures, type Mark } from "./gestures";
+import { Journey } from "./journey";
+import { micro } from "./worlds/micro";
 import { WebGLRenderer } from "three";
 import {
   clamp,
@@ -10,9 +15,10 @@ import {
 import { liquid } from "./worlds/gpu";
 import { dream } from "./worlds/dream";
 import { forest, organism, silkFallback } from "./worlds/organic";
-import { dance, paint } from "./worlds/stage";
+import { painting as paint } from "./worlds/painter";
+import { dance } from "./worlds/stage";
 import type { Music } from "./audio";
-export const scenePalettes = [0, 2, 1, 2, 0, 1];
+export const scenePalettes = [0, 9, 1, 2, 6, 9, 6, 7];
 function horizon({ ctx: g, w, h, p, t, a, touches }: Frame) {
   const x = w * (0.5 + 0.16 * Math.sin(t * 0.21)),
     y = 0.46 * h;
@@ -63,6 +69,8 @@ export const creators: ((gl?: WebGLRenderer) => World)[] = [
   organism,
   paint,
   dance,
+  geometry,
+  micro,
 ];
 export function graphics() {
   const canvas = document.createElement("canvas");
@@ -78,6 +86,47 @@ export function graphics() {
 }
 export class Studio {
   gl = graphics();
+  director = new Director();
+  direction?: Direction;
+  journey = new Journey();
+  gestures = new Gestures();
+  idle = 0;
+  clock = 0;
+  sampled = 0;
+  identity = "";
+  epoch = 0;
+  cycle?: () => void;
+  reset() {
+    this.touches = [];
+    this.active.clear();
+    this.gestures.clear();
+    this.scene = -1;
+    this.idle = 0;
+    this.time = 0;
+    this.force = true;
+    this.sampled = this.music.el.currentTime;
+  }
+  apply(m: Mark, c: Config) {
+    if (m.scene !== c.scene) return;
+    const r = this.music.report;
+    const sample = r ? Math.floor(m.at * r.fps) : 0;
+    const beat = r?.grid[r.beats[sample]];
+    this.gestures.apply(
+      { ...m, at: m.at + this.idle },
+      c,
+      beat ? Math.exp(-Math.max(0, m.at - beat.time) * 9) : 0,
+      r?.voice[sample] ?? 0,
+    );
+    if (m.kind === "end") {
+      this.active.delete(m.id);
+      return;
+    }
+    const point = { ...m, t: this.time };
+    this.active.set(m.id, point);
+    this.touches.push(point);
+    this.touches = this.touches.slice(-28);
+    this.force = true;
+  }
   ctx: CanvasRenderingContext2D;
   world?: World;
   scene = -1;
@@ -113,27 +162,51 @@ export class Studio {
     this.gl?.dispose();
   }
   pointer(id: number, x: number, y: number, down: boolean) {
-    if (!down) {
-      this.active.delete(id);
-      return;
-    }
+    if (this.journey.mode === "replay" || (!this.config.touch && down)) return;
     const c = this.config;
-    const m = {
+    const m: Mark = {
       id,
       x: (x - 0.5 - c.x) / c.zoom + 0.5,
       y: (y - 0.5 - c.y) / c.zoom + 0.5,
-      t: this.time,
       force: c.touch,
+      at: this.music.el.currentTime,
+      kind: !down ? "end" : this.active.has(id) ? "move" : "start",
+      scene: c.scene,
     };
-    this.active.set(id, m);
-    this.touches.push(m);
-    this.touches = this.touches.slice(-28);
+    if (!down && !this.active.has(id)) return;
+    if (!this.journey.capture(m)) return;
+    this.apply(m, c);
   }
   render = (now: number) => {
     this.frame = requestAnimationFrame(this.render);
     if (document.hidden) return;
-    const c = this.config,
+    const elTime = this.music.el.currentTime,
       paused = this.music.el.paused;
+    const playback = this.journey.tick(elTime, this.config);
+    const c = playback.c;
+    if (
+      this.clock > elTime + 0.32 ||
+      Math.abs(elTime - this.clock) > 2.5 ||
+      this.epoch !== this.music.job
+    ) {
+      if (
+        this.clock > this.music.el.duration - 0.9 &&
+        elTime < 0.7 &&
+        c.discovery &&
+        this.journey.mode === "free"
+      )
+        this.cycle?.();
+      this.epoch = this.music.job;
+      this.reset();
+    }
+    const advance = elTime - this.clock;
+    this.clock = elTime;
+    const identity = [c.scene, c.style, c.seed].join("/");
+    if (this.identity !== identity) {
+      this.identity = identity;
+      this.reset();
+    }
+    if (advance && paused) this.force = true;
     // A static paused frame avoids background GPU load on software renderers.
     if (
       !this.force &&
@@ -141,6 +214,7 @@ export class Studio {
       this.last &&
       !this.active.size &&
       !this.touches.length &&
+      !this.gestures.encounters.length &&
       !this.locked &&
       this.canvas.clientWidth === this.prevW &&
       this.canvas.clientHeight === this.prevH
@@ -151,6 +225,7 @@ export class Studio {
     if (
       !this.locked &&
       !this.force &&
+      !playback.marks.length &&
       !this.active.size &&
       this.last &&
       now - this.last <
@@ -213,22 +288,48 @@ export class Studio {
     const w = el.width,
       h = el.height;
     if (
-      c.scene < 2 &&
+      (c.scene < 2 || c.scene === 6) &&
       this.gl &&
       (this.gl.domElement.width !== w || this.gl.domElement.height !== h)
     )
       this.gl.setSize(w, h, false);
     const a = this.music.read(c, dt);
     const auto = c.auto && !paused;
+    if (
+      paused &&
+      (this.active.size ||
+        this.touches.length ||
+        this.gestures.encounters.length)
+    )
+      this.idle += dt;
+    const at = elTime + this.idle;
+    const step = paused ? dt : clamp(elTime - this.sampled, 0, 0.24);
+    this.sampled = elTime;
+    const d = (this.direction = this.director.at(
+      this.music.report,
+      c,
+      elTime,
+      a,
+      this.gestures.encounters,
+    ));
     const speed =
-      (auto ? 0.64 + 0.67 * a.movement + 0.32 * a.euphoria : c.speed) *
+      (auto ? 0.54 + 0.65 * d.drive + 0.19 * d.closeness : c.speed) *
+      d.g.pace *
       (c.safe ? 0.65 : 1);
-    this.time +=
-      dt *
-      speed *
-      (this.active.size || this.touches.length ? 1 : paused ? 0.14 : 1) *
-      (c.reduced ? 0.15 : 1);
-    this.touches = this.touches.filter((m) => this.time - m.t < 5);
+    d.journey += this.idle * 0.52 * (c.reduced ? 0.18 : 1);
+    d.motion += this.idle * 0.52 * c.evolution * (c.reduced ? 0.18 : 1);
+    const change = d.journey - this.time;
+    if (Math.abs(change) > 0.75) {
+      this.touches = [];
+      this.active.clear();
+    }
+    this.time = d.journey;
+    for (const mark of playback.marks) this.apply(mark, c);
+    this.gestures.update(step, at, c, this.active);
+    d.encounters = this.gestures.encounters;
+    this.touches = this.touches.filter(
+      (m) => this.time - m.t < 5 && this.time >= m.t,
+    );
     this.active.forEach((m) => {
       m.t = this.time;
       if (!this.touches.includes(m)) this.touches.push(m);
@@ -254,6 +355,9 @@ export class Studio {
         : c.density,
       camera: c.reduced ? 0 : c.camera,
     };
+    config.density = clamp(config.density * d.g.density, 0.18, 2);
+    config.camera *= c.safe ? 0.48 : 1;
+    config.intensity *= d.light;
     ctx.globalAlpha = clamp(
       (c.safe ? 0.68 : 1) * (c.scene === 0 ? 1 : config.intensity),
       0.12,
@@ -263,8 +367,15 @@ export class Studio {
     const colors = palettes[c.palette].slice(1);
     // Move within the chosen palette, preserving manual color choices.
     const mixed = colors.map((hex, i) => {
-      const to = colors[(i + 2) % 5];
-      const f = (0.36 * a.colorShift + 0.18 * a.arc) * (c.safe ? 0.5 : 1);
+      const to = c.nature
+        ? palettes[[0, 7, 9, 8, 3, 5, 0, 2, 6][c.nature]][i + 1]
+        : colors[(i + 2) % 5];
+      const f = c.nature
+        ? clamp(0.49 + d.pigment * 0.26)
+        : (0.28 * a.colorShift +
+            0.16 * a.arc +
+            0.14 * d.pigment * Math.min(1, d.time / 5)) *
+          (c.safe ? 0.5 : 1);
       const channels = [1, 3, 5].map((j) =>
         Math.round(
           parseInt(hex.slice(j, j + 2), 16) * (1 - f) +
@@ -280,7 +391,8 @@ export class Studio {
       h,
       ctx,
       t: this.time,
-      dt: dt * speed * (c.reduced ? 0.15 : 1) * (paused ? 0.22 : 1),
+      d,
+      dt: step * speed * (c.reduced ? 0.15 : 1) * (paused ? 0.22 : 1),
       a,
       c: config,
       p: mixed,

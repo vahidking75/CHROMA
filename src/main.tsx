@@ -1,4 +1,8 @@
 import { assetURL } from "./assets";
+import { Gallery, Journeys, thumb } from "./Discovery";
+import { families, personalities } from "./genome";
+import type { Tape } from "./journey";
+import { Orbit, Square, Layers2 } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { get, set } from "idb-keyval";
@@ -52,6 +56,7 @@ const panels = [
   "Visualizers",
   "Import audio",
   "Export video",
+  "Journeys",
 ] as const;
 const tools = [SlidersHorizontal, null, AudioLines, Ratio];
 const controls = {
@@ -138,22 +143,88 @@ function Inspector({ studio }: { studio?: Studio }) {
           ? "Tempo, section, vocal and mood readings are estimates. Other instruments may resemble voices."
           : "Offline analysis unavailable or in progress. Live levels respond during playback."}
       </p>
+      {studio?.direction && r && (
+        <div className="direction">
+          <h3>Artistic direction</h3>
+          <b>{studio.direction.stage}</b>
+          <p>
+            {studio.direction.event?.name || "Following the score"} · Motif{" "}
+            {studio.direction.motif + 1}
+            {studio.direction.returning ? " revisited" : ""}
+          </p>
+          {(() => {
+            const q = studio.direction!.phrase,
+              pct = (n: number) => Math.round(n * 100) + "%";
+            return (
+              q && (
+                <>
+                  <div>
+                    Local pulse{" "}
+                    <span>
+                      {q.tempo
+                        ? q.tempo + " BPM · " + pct(q.tempoConfidence)
+                        : "Uncertain"}
+                    </span>
+                  </div>
+                  <div>
+                    Chord{" "}
+                    <span>
+                      {q.chord
+                        ? q.chord + " · " + pct(q.chordConfidence)
+                        : "Uncertain"}
+                    </span>
+                  </div>
+                  <div>
+                    Offbeat energy <span>{pct(q.syncopation)}</span>
+                  </div>
+                  <div>
+                    Vocal-like phrases <span>{r.phrases.length}</span>
+                  </div>
+                  <div>
+                    Section estimate{" "}
+                    <span>
+                      {r.blocks[studio.direction!.part]?.kind} ·{" "}
+                      {pct(r.blocks[studio.direction!.part]?.confidence ?? 0)}
+                    </span>
+                  </div>
+                  <p>
+                    Percentages beside estimates indicate signal strength or
+                    confidence. No stems are separated.
+                  </p>
+                </>
+              )
+            );
+          })()}
+        </div>
+      )}
       <h3>Live response</h3>
       {(
         [
           "sub",
           "bass",
+          "lowMid",
           "mid",
+          "upperMid",
           "treble",
           "energy",
           "voice",
           "tension",
           "calm",
           "movement",
+          "mystery",
+          "playful",
+          "intimacy",
+          "space",
         ] as const
       ).map((k) => (
         <div className="meter" key={k}>
-          {k === "sub" ? "Sub-bass" : k}
+          {k === "sub"
+            ? "Sub-bass"
+            : k === "lowMid"
+              ? "Low mid"
+              : k === "upperMid"
+                ? "Upper mid"
+                : k}
           <span>
             <i style={{ width: 100 * clamp(a[k]) + "%" }} />
           </span>
@@ -191,7 +262,9 @@ function Inspector({ studio }: { studio?: Studio }) {
       <p>
         {studio?.fps || "—"} FPS · {studio?.canvas.width} ×{" "}
         {studio?.canvas.height} ·{" "}
-        {studio?.gl && studio.scene < 2 ? "WebGL2" : "Canvas 2D"}
+        {studio?.gl && (studio.scene < 2 || studio.scene === 6)
+          ? "WebGL2"
+          : "Canvas 2D"}
         <br />
         {studio?.config.quality} quality ·{" "}
         {music.meter
@@ -207,6 +280,9 @@ function App() {
   const [c, config] = useState(initial),
     [panel, show] = useState(-1),
     [immersive, focus] = useState(false);
+  const [tapes, storeTapes] = useState<Tape[]>([]);
+  const [mode, modeSet] = useState<"free" | "replay" | "record">("free");
+  const recent = useRef<number[]>([]);
   const [playing, play] = useState(false),
     [title, name] = useState(""),
     [status, notify] = useState(""),
@@ -230,8 +306,11 @@ function App() {
     sheet = useRef<HTMLDivElement>(null);
   const [, refresh] = useState(0);
   const recordingNow = recording >= 0;
-  const update = (patch: Partial<Config>) =>
+  const update = (patch: Partial<Config>) => {
+    if (engine.current?.journey.mode === "replay")
+      engine.current.journey.stop();
     config((prev) => ({ ...prev, ...patch }));
+  };
   function message(s: string) {
     notify(s);
     clearTimeout(timer.current);
@@ -241,19 +320,31 @@ function App() {
     show(i === panel ? -1 : i);
     hover(false);
   }
-  function change(i: number) {
-    update({ scene: i, palette: scenePalettes[i] });
+  function change(i: number, style = 0) {
+    if (mode === "replay") engine.current?.journey.stop();
+    update({ scene: i, style, palette: scenePalettes[i] });
     show(-1);
     message(hints[i]);
   }
   function discover() {
     const seed = Math.floor(Math.random() * 99999),
       r = random(seed);
-    const scene = (c.scene + 1 + Math.floor(r() * 5)) % 6;
+    if (mode === "replay") engine.current?.journey.stop();
+    const pool = worlds
+      .map((_, i) => i)
+      .filter((i) => i !== c.scene && !recent.current.includes(i));
+    const scene = pool[Math.floor(r() * pool.length)];
+    recent.current = [scene, ...recent.current.slice(0, 3)];
     update({
       scene,
       seed,
-      palette: Math.floor(r() * palettes.length),
+      style: Math.floor(r() * 2),
+      nature:
+        r() < 0.5
+          ? families[scene].nature
+          : Math.floor(r() * personalities.length),
+      palette:
+        r() < 0.55 ? scenePalettes[scene] : Math.floor(r() * palettes.length),
       complexity: 0.74 + r() * 0.58,
       intensity: 0.86 + r() * 0.3,
       density: 0.8 + r() * 0.46,
@@ -261,6 +352,40 @@ function App() {
     });
     show(-1);
     message(hints[scene]);
+  }
+  function run(tape?: Tape) {
+    const en = engine.current!;
+    if (!music.report || (tape && tape.track !== music.trackId)) return;
+    music.el.pause();
+    music.el.currentTime = 0;
+    if (tape)
+      tape = {
+        ...tape,
+        settings: tape.settings.map(({ c: look, at }) => ({
+          at,
+          c: {
+            ...look,
+            safe: c.safe || look.safe,
+            reduced: c.reduced || look.reduced,
+          },
+        })),
+      };
+    const start = tape?.settings[0].c ?? c;
+    music.resetMeters();
+    en.config = start;
+    config(start);
+    en.reset();
+    en.clock = 0;
+    en.sampled = 0;
+    en.journey.begin(
+      music.trackId,
+      start,
+      (title || "Solar Drift") + " · " + (tapes.length + 1),
+      tape,
+    );
+    modeSet(en.journey.mode);
+    show(-1);
+    toggle();
   }
   function persist(key: string, v: unknown) {
     return set(key, v).catch(() =>
@@ -309,6 +434,7 @@ function App() {
       message("Select a track smaller than 150 MB.");
       return;
     }
+    engine.current?.journey.stop();
     music.el.pause();
     if (fileURL.current) URL.revokeObjectURL(fileURL.current);
     fileURL.current = file ? URL.createObjectURL(file) : "";
@@ -331,6 +457,11 @@ function App() {
   }
   useEffect(() => {
     engine.current = new Studio(canvas.current!, music, c);
+    engine.current.cycle = () =>
+      config((old) => ({
+        ...old,
+        seed: (old.seed * 1664521 + 1013904223) % 100000,
+      }));
     document.onvisibilitychange = () => {
       if (
         !document.hidden &&
@@ -342,6 +473,27 @@ function App() {
           message("Press play to resume audio.");
         });
     };
+    const journey = engine.current.journey;
+    journey.change = (next) => config(next);
+    journey.finish = (t, save) => {
+      modeSet("free");
+      if (save && t.length > 0.05) {
+        storeTapes((old) => {
+          const next = [t, ...old];
+          set("journeys", next)
+            .then(() => message("Journey saved on this device"))
+            .catch(() => message("Journey available only in this session"));
+          return next;
+        });
+      } else if (!save) {
+        engine.current?.active.clear();
+        engine.current?.gestures.held.clear();
+        message("Replay ended");
+      }
+    };
+    get<Tape[]>("journeys")
+      .then((list) => storeTapes(list || []))
+      .catch(() => {});
     get("presets")
       .then((v) => save(v || []))
       .catch(() => {});
@@ -349,8 +501,21 @@ function App() {
       .then((v) => fav(v || []))
       .catch(() => {});
     music.el.onplay = () => play(true);
-    music.el.onpause = () => play(false);
-    music.el.onended = () => play(false);
+    music.el.onpause = () => {
+      play(false);
+      if (music.el.paused && journey.mode === "record") journey.stop();
+    };
+    music.el.onended = () => {
+      play(false);
+      journey.stop();
+    };
+    music.el.onseeking = () => {
+      if (
+        journey.mode !== "free" &&
+        Math.abs(music.el.currentTime - journey.last) > 0.28
+      )
+        journey.stop();
+    };
     music.el.onerror = () =>
       message("Cannot play this file. Try a supported MP3, AAC or WAV.");
     music.el.ondurationchange = () => refresh((n) => n + 1);
@@ -388,8 +553,10 @@ function App() {
         toggle();
       }
       if (e.key === "f") full();
-      if (panel === -1 && e.key === "ArrowRight") change((c.scene + 1) % 6);
-      if (panel === -1 && e.key === "ArrowLeft") change((c.scene + 5) % 6);
+      if (panel === -1 && e.key === "ArrowRight")
+        change((c.scene + 1) % worlds.length);
+      if (panel === -1 && e.key === "ArrowLeft")
+        change((c.scene + worlds.length - 1) % worlds.length);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -409,8 +576,9 @@ function App() {
   }, [panel]);
   function interact(e: PointerEvent<HTMLCanvasElement>) {
     const en = engine.current!;
+    if (en.journey.mode === "replay") return;
     if (e.type === "pointerdown") {
-      if (panel !== -1) {
+      if (panel !== -1 && !recordingNow) {
         show(-1);
         return;
       }
@@ -438,6 +606,7 @@ function App() {
     } else pinch.current = 0;
   }
   async function capture() {
+    engine.current?.journey.stop();
     abort.current = new AbortController();
     progress(0);
     video(undefined);
@@ -467,13 +636,18 @@ function App() {
     show(6);
   }
   const ratio = ratios[c.ratio],
-    favorite = favorites.includes(c.scene);
+    favoriteId = c.scene + c.style * worlds.length,
+    favorite = favorites.includes(favoriteId);
   const auto = () => update({ auto: !c.auto });
   const presetName =
     preset.trim() || worlds[c.scene] + " " + (presets.length + 1);
   const normal = !immersive && !recordingNow;
   return (
     <main
+      className={
+        (c.scene === 4 || (c.scene === 0 && c.style) ? "lightArt " : "") +
+        (immersive ? "performance" : "")
+      }
       onDragOver={(e) => {
         e.preventDefault();
         if (!recordingNow) hover(true);
@@ -516,6 +690,14 @@ function App() {
               CHROMA
             </div>
             <nav>
+              <button
+                className={"pill library " + (mode !== "free" ? "on" : "")}
+                aria-label="Journeys"
+                onClick={() => open(8)}
+              >
+                <Orbit />
+                <span>Journeys</span>
+              </button>
               <button
                 className={"pill library " + (panel === 4 ? "active" : "")}
                 onClick={() => open(4)}
@@ -575,11 +757,19 @@ function App() {
                   </button>
                   <button
                     className={"icon " + (favorite ? "on" : "")}
-                    onClick={() => like(c.scene)}
+                    onClick={() => like(favoriteId)}
                     aria-label={favorite ? "Remove favorite" : "Add favorite"}
                     title="Favorite"
                   >
                     <Heart fill={favorite ? "currentColor" : "none"} />
+                  </button>
+                  <button
+                    className="styleLabel"
+                    onClick={() => open(5)}
+                    aria-label="Choose style"
+                  >
+                    <Layers2 />
+                    {families[c.scene].styles[c.style]}
                   </button>
                 </div>
                 <div className="strip">
@@ -591,7 +781,7 @@ function App() {
                       aria-pressed={c.scene === i}
                       onClick={() => change(i)}
                     >
-                      <img src={assetURL(i + ".jpg")} alt="" />
+                      <img src={thumb(i, i === c.scene ? c.style : 0)} alt="" />
                     </button>
                   ))}
                 </div>
@@ -657,6 +847,42 @@ function App() {
                 {panel === 0 && (
                   <>
                     {switcher("Auto mode", c.auto, auto)}
+                    <label className="line">
+                      Style
+                      <select
+                        value={c.style}
+                        onChange={(e) => update({ style: +e.target.value })}
+                      >
+                        {families[c.scene].styles.map((s, i) => (
+                          <option key={s} value={i}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="line">
+                      Personality
+                      <select
+                        value={c.nature}
+                        onChange={(e) => update({ nature: +e.target.value })}
+                      >
+                        {personalities.map((s, i) => (
+                          <option key={s} value={i}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {slider("Surprise frequency", c.surprise, (surprise) =>
+                      update({ surprise }),
+                    )}
+                    {slider(
+                      "Evolution speed",
+                      c.evolution,
+                      (evolution) => update({ evolution }),
+                      0.25,
+                      2,
+                    )}
                     <p>
                       Auto adapts intensity, detail, motion and density to the
                       music. Moving these sliders switches to manual.
@@ -847,11 +1073,18 @@ function App() {
                       <div className="saved" key={i}>
                         <button
                           onClick={() => {
-                            config(s.c);
+                            if (mode === "replay")
+                              engine.current?.journey.stop();
+                            config({
+                              ...initial,
+                              ...s.c,
+                              safe: c.safe || s.c.safe || false,
+                              reduced: c.reduced || s.c.reduced || false,
+                            });
                             show(-1);
                           }}
                         >
-                          <img src={assetURL(s.c.scene + ".jpg")} />
+                          <img src={thumb(s.c.scene, s.c.style)} />
                           {s.name}
                           {presetKey(c) === presetKey(s.c) && <Check />}
                         </button>
@@ -872,9 +1105,26 @@ function App() {
                     {favorites.length ? (
                       favorites.map((i) => (
                         <div className="saved" key={i}>
-                          <button onClick={() => change(i)}>
-                            <img src={assetURL(i + ".jpg")} />
-                            {worlds[i]}
+                          <button
+                            onClick={() =>
+                              change(
+                                i % worlds.length,
+                                Math.floor(i / worlds.length),
+                              )
+                            }
+                          >
+                            <img
+                              alt=""
+                              src={thumb(
+                                i % worlds.length,
+                                Math.floor(i / worlds.length),
+                              )}
+                            />
+                            {
+                              families[i % worlds.length].styles[
+                                Math.floor(i / worlds.length)
+                              ]
+                            }
                           </button>
                           <button
                             className="icon on"
@@ -890,23 +1140,24 @@ function App() {
                     )}
                   </>
                 )}
-                {panel === 5 && (
-                  <div className="grid">
-                    {worlds.map((w, i) => (
-                      <button
-                        key={w}
-                        className={i === c.scene ? "selected" : ""}
-                        onClick={() => change(i)}
-                      >
-                        <img
-                          src={
-                            assetURL(i + (c.reduced || c.safe ? ".jpg" : ".webp"))
-                          }
-                        />
-                        {w}
-                      </button>
-                    ))}
-                  </div>
+                {panel === 5 && <Gallery c={c} select={change} />}
+                {panel === 8 && (
+                  <Journeys
+                    c={c}
+                    ready={!!music.report}
+                    status={mode}
+                    tapes={tapes}
+                    run={run}
+                    track={music.trackId}
+                    stop={() => engine.current?.journey.stop()}
+                    toggle={() => update({ discovery: !c.discovery })}
+                    discover={discover}
+                    erase={(idx) => {
+                      const next = tapes.filter((_, i) => i !== idx);
+                      storeTapes(next);
+                      persist("journeys", next);
+                    }}
+                  />
                 )}
                 {panel === 6 && (
                   <>
@@ -1035,6 +1286,15 @@ function App() {
           )}
         </>
       )}
+      {mode !== "free" && normal && (
+        <button
+          className="tapeStop pill glass"
+          onClick={() => engine.current?.journey.stop()}
+        >
+          <Square />
+          {mode === "record" ? "Stop and save" : "Stop replay"}
+        </button>
+      )}
       {immersive && !recordingNow && (
         <button
           className="exit glass icon"
@@ -1060,7 +1320,7 @@ function App() {
           Drop audio to import
         </div>
       )}
-      {status && (
+      {status && !immersive && (
         <div className="toast glass" role="status">
           {status}
         </div>
@@ -1070,9 +1330,8 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(<App />);
 
-// Scope the installed app to its own Pages project; local audio never enters the service worker.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(assetURL('sw.js')).catch(() => { /* Online playback remains available. */ });
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register(assetURL("sw.js")).catch(() => { /* Online playback remains available. */ });
   });
 }

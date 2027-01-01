@@ -1,7 +1,7 @@
 precision highp float;
 uniform vec2 res;
 uniform sampler2D field;
-uniform vec4 motion, music, shape, profile;
+uniform vec4 motion, music, shape, profile, direction, mode;
 uniform vec3 colors[5];
 uniform vec4 touch[8];
 varying vec2 vUv;
@@ -35,8 +35,41 @@ void main(){
  for(int j=0;j<8;j++){
   vec4 m=touch[j];vec2 d=(uv-m.xy)*vec2(aspect,1.);
   float l=length(d);
-  float w=exp(-l*6.-m.z*1.4)*m.w;
+  float w=exp(-l*6.-m.z*1.4)*m.w*(.73+.32*sin(mode.y*.96+float(j)));
   q+=w*((rot(2.3+sin(m.z*3.))*d-d)*.9+d*sin(l*42.-m.z*9.)*.55);
+ }
+ float current=mode.y;
+ if(mode.w==0.) {
+    vec2 radial=q-vec2(direction.y-.5,direction.z-.44);
+    float bulb=exp(-7.*dot(radial,radial));
+    q-=radial*bulb*direction.w*.87;
+ }else if(mode.w==2.){
+    q.y+=direction.w*.16*sin(6.*q.x-current*.69+2.*q.y);
+ }
+ vec2 vortex=q-vec2(.19+.17*cos(.26*current+s),.057*sin(current*.47));
+ float curl=(1.13+.54*direction.w)*exp(-6.4*dot(vortex,vortex));
+ q+=rot(curl)*vortex-vortex;
+ vec2 back=q-vec2(-.48+.19*sin(.19*current+s),.08);
+ float reverse=-(1.19+(mode.w==1.?direction.w*2.8:0.))*exp(-8.7*dot(back,back));
+ q+=rot(reverse)*back-back;
+ q.y+=.05*direction.x*cos(4.*q.x+current*.29);
+ q+=vec2(direction.y-.5,direction.z-.44)*.16;
+ if(mode.x>.5){
+  vec2 z=q*3.;
+  float field1=noise(z+vec2(t*.21,s))-.5;
+  float field2=noise(z*1.65+field1*2.4-t*.1)-.5;
+  vec2 stretch=q*vec2(.77,1.36)+field1*.39+field2*.14;
+  float v=length(stretch)*4.8+field2*.74+field1+sin(z.y+t*.25)*.43;
+  float structure=cos(v*7.+t*.52+field2*2.)+.16*cos(v*27.);
+  float ink=smoothstep(-.42,.36,structure);
+  float lines=pow(.5+.5*cos(104.*v+noise(stretch*14.)*2.),15.);
+  vec3 paper=vec3(.895,.853,.74);
+  vec3 wash=mix(colors[3]*.29,colors[4]*.67,.5+.5*sin(v+field1+t*.25));
+  vec3 col=mix(wash,paper,ink*.86);
+  col=mix(col,colors[0],smoothstep(.67,.98,sin(2.7*v+t*.19))*(1.-ink));
+  col=mix(col,colors[1],lines*.39+.26*ridge(structure,23.));
+  col+=.098*(hash(gl_FragCoord.xy)-.5);
+  gl_FragColor=vec4(col*shape.y,1.);return;
  }
  float identity=profile.x;
  q.x*=1.+.29*identity;
@@ -74,7 +107,9 @@ void main(){
   float light=pow(.5+.5*sin(6.2*x+u+f*1.3),2.);
   float edge=ridge(a-.48*cos(u+x*6.),33.);
   float silk=pow(streams*.75,3.)*(.23+fine*1.6)+.09*fold+thread*(.21+fine*.42);
+  float veining=ridge(f-.24*sin(4.*x+t*.31),63.);
   float value=outer*(silk*(.13+1.62*fold)*(.28+light*1.55)+edge*(.35+1.45*light));
+  col+=tint*.29*veining;
   col+=tint*tint*tint*value*(.75+.33*music.w);
   col+=tint*outer*(.009+.017*light);
   col+=vec3(1.,.81,.63)*pow(max(0.,value-.36),2.)*.26;

@@ -21,16 +21,18 @@ try {
   await page.waitForSelector(".wave");
   await page.waitForTimeout(1100);
   await click("Creative controls");
-  await page.locator("select").selectOption("Low");
+  await page.getByLabel(/Quality/).selectOption("Low");
   await click("Close");
   const frames = [];
   for (const scene of [
-    "Liquid Consciousness",
-    "Infinite Dreamscape",
-    "The Living Forest",
-    "Cosmic Organism",
-    "Synesthetic Canvas",
-    "The Dancing Dimension",
+    "Liquid Alchemy",
+    "Infinite Dream Realms",
+    "The Singing Biosphere",
+    "Cosmic Anatomy",
+    "The Infinite Painter",
+    "Impossible Geometry",
+    "Microscopic Universe",
+    "Psychedelic Carnival",
   ]) {
     await click(scene);
     await page.mouse.click(360, 213);
@@ -39,7 +41,7 @@ try {
       await page.locator(".stage canvas").evaluate((c) => c.toDataURL().length),
     );
   }
-  assert.equal(new Set(frames).size, 6);
+  assert.equal(new Set(frames).size, 8);
   assert.ok(frames.every((n) => n > 5000));
   console.log("Rendered all scenes", frames);
   await click("Add favorite");
@@ -52,7 +54,7 @@ try {
   await click("Test scene");
   assert.equal(
     await page
-      .getByLabel("The Dancing Dimension", { exact: true })
+      .getByLabel("Psychedelic Carnival", { exact: true })
       .getAttribute("aria-pressed"),
     "true",
   );

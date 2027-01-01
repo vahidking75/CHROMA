@@ -1,3 +1,4 @@
+import { pearls } from "./pigment";
 import * as T from "three";
 import pressure from "./pressure.frag?raw";
 import current from "./current.frag?raw";
@@ -22,6 +23,8 @@ export function liquid(gl: T.WebGLRenderer): World {
     }),
     back = front.clone();
   const uniforms = {
+    direction: { value: new T.Vector4() },
+    mode: { value: new T.Vector4() },
     profile: { value: new T.Vector4() },
     field: { value: front.texture },
     stepSize: { value: 0 },
@@ -90,12 +93,26 @@ export function liquid(gl: T.WebGLRenderer): World {
     ),
   );
   return {
-    draw({ w, h, a, p, c, ctx, t, dt, touches, budget }: Frame) {
+    draw(frame: Frame) {
+      const { w, h, a, p, c, ctx, t, dt, touches, budget, d } = frame;
+      uniforms.direction.value.set(
+        d.transformation,
+        d.focusX,
+        d.focusY,
+        d.surprise,
+      );
+      uniforms.mode.value.set(
+        c.style,
+        d.motion,
+        d.g.spread,
+        d.event?.type ?? -1,
+      );
       uniforms.res.value.set(w, h);
       uniforms.profile.value.set(a.character, a.colorShift, a.arc, 0);
       uniforms.motion.value.set(
         t * 0.63,
         (((c.seed - 42) * 0.71) % 100) +
+          d.transformation * 0.52 +
           a.character * 3.9 +
           a.arc * 1.2 +
           a.colorShift * 3.1,
@@ -114,7 +131,13 @@ export function liquid(gl: T.WebGLRenderer): World {
       );
       uniforms.touch.value.forEach((v, i) => {
         const m = touches.at(-1 - i);
-        if (m) v.set(m.x, 1 - m.y, t - m.t, m.force);
+        if (m)
+          v.set(
+            m.x,
+            1 - m.y,
+            Math.max(0, t - m.t),
+            m.force * (0.72 + d.bloom * 0.5) * d.g.spread,
+          );
         else v.set(0, 0, 0, 0);
       });
       dust.setDrawRange(0, Math.floor(3400 * c.density * budget));
@@ -128,6 +151,7 @@ export function liquid(gl: T.WebGLRenderer): World {
       }
       gl.render(scene, camera);
       ctx.drawImage(gl.domElement, 0, 0, w, h);
+      pearls(frame);
     },
     dispose() {
       disposeScene(scene);

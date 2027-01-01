@@ -1,46 +1,47 @@
-# CHROMA
+# CHROMA 0.1
 
-CHROMA is a local-first music player and generative visual studio. Start with **Play** to hear *Solar Drift*, an original 84-second instrumental generated with Sound for this build. The player uses a locally encoded MP3 with a four-second fade at the end. Its waveform and analysis are precomputed with the same engine used for imports.
+A local music player and generative art studio for mobile and desktop. Press **Play** for *Solar Drift*, an original 84-second instrumental created with Sound. Use **Import audio** for a local track you have permission to use. The browser processes the audio on the device.
 
-## Running the studio
+[View all 16 styles](qualification/styles.jpg) · [Compare musical moments and seeds](qualification/compare.jpg) · [Read the test report](QA.md)
 
-Use Node.js 22.12+ or 24. Run `npm ci`, then `npm run dev`. Open the address Vite prints. Use localhost or HTTPS for AudioWorklet and IndexedDB caching with Web Crypto. For static hosting, run `npm run build` and serve the contents of `dist/` at the domain root or a subdirectory such as `/CHROMA/`. Opening the HTML file directly does not provide a module server.
+## Run locally
 
-## Playing and creating
+Use Node.js 22.12+ or 24. Run `npm ci`, then `npm run dev` and open the address Vite prints. For a production build use `npm run build` and serve `dist/` from the domain root. Use HTTPS or localhost for AudioWorklet and Web Crypto. The studio includes its fonts, gallery, demo and demo analysis.
 
-- Click a thumbnail to change scenes or click the current scene name to open the animated gallery. The heart favorites a world. **Presets** stores named configurations, including palette, seed and framing.
-- Drag through liquid, steer through the dreamscape, grow flowers, draw out tendrils, paint on the canvas or touch a performer. Hold to sustain an effect. Use two fingers to zoom. In the player, drag the waveform to seek.
-- Use **Auto** for music-responsive parameters and **Discover** for a new combination. Use the side toolbar for fine control, color, analysis, framing and fullscreen. Space toggles playback, left and right change scenes, F toggles fullscreen and Escape closes a panel or exits fullscreen. The browser may reserve some shortcuts.
-- For video, set the composition and seek to the start. Choose **Export**, a length, then **Start recording**. Keep the tab visible and interact directly with the art during capture. Preview and download the result before closing the dialog. If there is too little track remaining, the start moves earlier. The monitor volume does not affect recorded levels.
-- Only import or export tracks you have the rights to use. Files stay on the device. Decoded audio is temporary. Local browser storage holds saved looks, favorites and a bounded analysis cache. Clear site data to remove these. Presets do not bundle a song or restore a live performance.
+## Find a performance
 
-## Implementation
+1. Click a thumbnail to switch families. Select the family name above the strip to open the gallery and choose either style. The heart remembers the style. **Presets** saves a named recipe with its seed, composition and creative settings.
+2. Leave **Auto** on for music-directed movement, light and detail. In **Creative controls**, try a different personality, adjust surprise frequency, touch strength and evolution speed, or set a seed. **Music analysis** shows the current direction, live bands and evidence behind estimates. Select a section to jump to it.
+3. Tap near something moving, drag, hold for a moment, return to the same area, or add another finger. Pinch to zoom. Try **Fullscreen** to hide the interface. Touch the upper-right corner to exit. Space toggles playback, arrows change family, F toggles fullscreen and Escape closes a sheet or exits.
+4. **Discover** changes the family, seed and settings. For variations on the current style, enable **Discovery mode** under **Journeys** and turn on repeat in the player. Each wrap changes the seed.
+5. **Journeys → Record journey** restarts the song and stores settings and normalized gestures against its timeline. **Stop and save** finishes the take. Pausing, seeking, switching tracks or starting an export also ends a take. Replay from **Journeys** with the original audio loaded. Saved takes contain no audio. Live inputs are ignored during replay. A new scene selection ends replay.
+6. For video, choose a composition and seek to a starting point. Under **Export**, select a duration, start recording, keep the tab visible and perform on the canvas. Preview and download before closing the sheet. A recording too close to the end starts earlier. Monitor volume does not change the recorded mix.
 
-The React shell owns controls and transport. The engine renders into one compositing canvas. Each world implements a draw method and optionally disposes resources. To add one, register a factory and default palette in src/engine.ts, add its name and interaction hint to src/model.ts, add gallery imagery and update the navigation counts.
+## The eight families
 
-- **Liquid Consciousness** uses GLSL domain warping, layered pigment ridges, GPU dust and a damped, advected pressure grid on devices with floating-point render targets. This is a stylized wave model.
-- **Infinite Dreamscape** uses Three.js perspective, lit instanced islands and stairways, procedural terrain, animated rings and manta-like gliders.
-- **The Living Forest** draws recursive vegetation, spores, blooms and breathing fungi. **Cosmic Organism** builds nested radial membranes, organs and responsive filament bundles.
-- **Synesthetic Canvas** accumulates bristle strokes and splatter in a separate canvas. **The Dancing Dimension** blends procedural poses on articulated vector skeletons and aligns weight shifts with estimated beats.
+| Family | Styles | Try this |
+| --- | --- | --- |
+| Liquid Alchemy | Solar Silk, Suminagashi | Drag against a current, then hold to feed a ring of bubbles. |
+| Infinite Dream Realms | Sunken Steps, Gravity Gardens | Steer past the terraces or hold to approach a gate. |
+| The Singing Biosphere | Sporewood, Night Orchard | Plant a flower near a passing moth and watch the canopy. |
+| Cosmic Anatomy | Radiolaria, Glass Medusa | Pull the arms of a radial body or coax a second bell from the first. |
+| The Infinite Painter | Mineral Wash, Drypoint | Paint over a fading wet edge or score an angular print. |
+| Psychedelic Carnival | Masquerade, Clockwork Birds | Tap a performer to redirect the moon or lift a bird out of step. |
+| Impossible Geometry | Folded Atlas, Orbital Loom | Drag across hinged leaves, then hold to break the alignment. |
+| Microscopic Universe | Primordial Sea, Crystal Culture | Draw two groups together and revisit their point of contact. |
 
-The Web Audio analyser and AudioWorklet meter feed a shared signal frame. Imported audio is decoded at 22.05 kHz and passed to an FFT worker for energy percentiles, spectral flux, pitch-class energy, tonal peaks, frequency balance and beat-period correlation. A stable track profile and smoothed local signals drive motion and color. The inspector displays estimated tempo, band levels, section windows, live response, frame rate and resolution.
+## How the music reaches the artwork
 
-The graphics path uses Three.js and WebGL2, plus Canvas 2D for drawing and fallback. The fallback versions of the first two scenes are simpler. This release does not include WebGPU, WASM analysis, source separation or offline video encoding. Runtime dependencies are React, Three.js, fft.js, idb-keyval and Lucide, with locally packaged Manrope and Space Grotesk variable fonts. See public/THIRD-PARTY-NOTICES.txt for licenses.
+- **Audio and analysis** live in `src/audio.ts`, `analysis.ts`, `analyze.worker.ts` and `public/meter.js`. A stereo playback path feeds the monitor and recorder separately. A 22.05 kHz mono analysis copy goes through overlapping FFT windows. The live analyser supplies six bands and the worklet measures level changes.
+- **Musical inference** in `score.ts` estimates local pulse, downbeats, accent templates, voice-like runs, tonal movement, simple chords, texture, energy changes, section boundaries and recurring signatures. A missing estimate stays uncertain. Confidence values express heuristic support, not calibrated probabilities.
+- **Direction** in `director.ts` builds a continuous musical clock, anticipates the next section, and blends seeded regions. A returning signature shares a region with an earlier appearance while allowing different details. `genome.ts` defines family traits and personalities. `novelty.ts` uses the last two scheduled events, track-wide counts, musical opportunities and cooldowns. History is scoped to a schedule and the current session.
+- **Interaction and simulation** use `gestures.ts` and the individual modules under `worlds/`. Recent contacts combine into bounded, decaying fields. The field, the current musical state and each family's own rules drive outcomes. Examples include pressure feedback, branch responses, paired cellular forces and a persistent paint surface.
+- **Rendering and storage** use `engine.ts`, `journey.ts`, `record.ts`, React, Canvas 2D, WebGL2 and Three.js. The adaptive renderer changes resolution and scene detail. IndexedDB stores recipes, favorites, journey data and a bounded analysis cache. Clear site data to remove all local saves. The original audit is in [AUDIT.md](AUDIT.md). [DESIGN.md](DESIGN.md) describes the first iteration.
 
-## Scope and limitations
+## Limits
 
-Tempo may be missing, half-time or double-time. Beat phase assumes a stable tempo. Sections are energy-based windows. The strongest spectral peak may be a harmonic. Voice activity estimates use mid-band energy and tonal prominence, and can respond to instruments. Mood values are artistic mappings. No lyrics or speaker information are extracted.
+Audio imports depend on browser codecs, a 150 MB file limit and available decode memory. A steady instrument can resemble a voice. The strongest pitch may be a harmonic. Meter assumes groups of four. Tempo can be ambiguous, and form and expressive readings are artistic estimates. There is no stem separation or trained emotion or instrument classifier.
 
-A seed reproduces generator parameters. Time, live gestures, device resolution, frame timing and real-time audio prevent pixel-identical replay. The adaptive renderer adjusts its pixel and object budgets. Smooth 60 or 30 FPS is a target, not a guarantee. Paused frames rest when idle. Reduced motion and softened flashes reduce stimulation but cannot guarantee safety for photosensitive viewers.
+Motion and flash controls reduce stimulation. They cannot guarantee safety for photosensitive viewers. The three WebGL scenes use simpler fallback art without WebGL2. Adaptive rendering, live analyser smoothing, pointer sampling, frame-dependent feedback and canvas size can change individual replay frames. For a fixed copy of a performance use video capture. MediaRecorder requests 30 FPS at the current canvas size. Frame delivery and support for WebM or MP4 depend on the browser.
 
-Import is capped at 150 MB and limited by browser codecs and available decode memory. Short exports use MediaRecorder, the current canvas size and the original stereo mix, requesting 30 FPS. Codec support varies across browsers. The recording path uses WebM or MP4 when supported. Framing has an even-pixel rounding tolerance. Slow devices may drop frames. Guides are preview-only. Fixed-resolution offline rendering, trimming, editable text, lyrics, stickers and a layer timeline are future work.
-
-## Verification
-
-Run `npm test` for signal and seed tests. With the dev server running, `npm run test:browser` checks scene rendering, persistence, playback, seeking, a 9:16 recording, import and responsive layouts. Set CHROME to your Chromium binary and AUDIO to an authorized local test track if needed. Browser outputs go to .test-results/. Run `npm run test:mobile` for Firefox, Chromium Pixel and WebKit iPhone profiles. This requires Playwright browser binaries, system dependencies and a functioning audio output. Set ENGINE to firefox, chromium or webkit for an individual run.
-
-During this build the browser checks used headless Chromium, Firefox and Linux WebKit. Pixel and iPhone profiles are emulations. A five-second WebM was decoded with FFmpeg, sampled visually and checked for stereo audio. The same seed and visual time were compared with original generated excerpts covering ambient, classical chamber music, psychedelic rock, techno and layered percussion. Synthetic silence, pulsed bass and steady tones were also tested. Physical iOS and Android devices, vocal-heavy pop, long-form material and sustained hardware frame-rate benchmarks remain unverified.
-
-## GitHub Pages
-
-The repository workflow builds on every push to `main` and deploys `dist/` to GitHub Pages. Enable GitHub Actions as the Pages publishing source. The Vite build uses relative asset URLs, and the manifest and service worker are scoped to this project. The installed app caches its static application assets, including the original supplied demo, but never uploads imported tracks. On iPhone, open the HTTPS application in Safari, tap Share, then Add to Home Screen; on desktop Chrome/Edge use the install option when available. Browser codec and fullscreen support vary.
+See [QA.md](QA.md) for observed performance, open qualification work and reproduction commands. See [third-party notices](public/THIRD-PARTY-NOTICES.txt) for licenses.

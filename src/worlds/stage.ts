@@ -1,103 +1,7 @@
-import { random, clamp, type World } from "../model";
+import { mask, proscenium, clockwork } from "./carnival";
+import { clamp, type World } from "../model";
 const { sin, cos, PI } = Math;
 type Pt = [number, number];
-export function paint(): World {
-  const paper = document.createElement("canvas"),
-    g = paper.getContext("2d")!;
-  const painted = new WeakSet<object>();
-  let last = -1,
-    key = "",
-    mark = -1;
-  return {
-    draw({ ctx, w, h, p, c, a, t, touches, budget }) {
-      const k = [w, h, c.palette, c.seed, c.complexity, c.density].join();
-      const size = Math.min(w, h);
-      function stroke(i: number, amount: number, here?: Pt) {
-        const r = random(c.seed + i * 17913);
-        const start = here || [
-          w * (0.03 + 0.88 * r()),
-          h * (0.19 + 0.53 * r()),
-        ];
-        const width =
-          (0.02 + r() ** 2 * 0.19) *
-          size *
-          (here ? 0.4 : 1) *
-          (0.78 + a.energy * 0.64);
-        const length = size * (here ? 0.34 : 0.41 + r() * 0.68);
-        const color =
-          i % 8 === 0
-            ? "#111126"
-            : i % 9 === 0
-              ? "#fff7cf"
-              : p[Math.floor(r() * 5)];
-        g.save();
-        g.translate(start[0], start[1]);
-        g.rotate((r() - 0.48) * PI + a.tone * 0.44);
-        const bend = (r() - 0.52) * size * 0.65;
-        g.globalAlpha = amount;
-        for (let j = 0; j < Math.floor(110 * budget * c.complexity); j++) {
-          const v = (r() - 0.5) * width;
-          g.lineWidth = r() ** 3 * 0.13 * width + 0.42;
-          g.strokeStyle = color + (j % 4 ? "42" : "91");
-          g.beginPath();
-          g.moveTo((r() - 0.5) * width, v);
-          g.bezierCurveTo(
-            length * 0.22,
-            v + bend * 0.49,
-            length * 0.31,
-            v * 1.36 + bend,
-            length * (0.69 + 0.31 * r()),
-            v * 0.4 + sin(i) * width,
-          );
-          g.stroke();
-        }
-        for (let j = 0; j < (90 + 150 * a.onset) * c.density; j++) {
-          const x = (r() - 0.24) * length,
-            y = (r() - 0.5) * width * 3;
-          g.fillStyle = color + (j % 3 ? "a9" : "63");
-          g.beginPath();
-          g.arc(x, y, 0.4 + r() ** 7 * width * 0.052, 0, 2 * PI);
-          g.fill();
-        }
-        g.restore();
-      }
-      if (k !== key) {
-        paper.width = w;
-        paper.height = h;
-        key = k;
-        g.fillStyle = "#e8d8bf";
-        g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 40; i++) stroke(i, 1);
-        last = t;
-        mark = 41;
-      }
-      if (t - last > 0.84 - a.movement * 0.39) {
-        g.fillStyle = "#e3d4bb0e";
-        g.fillRect(0, 0, w, h);
-        stroke(mark++, 1);
-        last = t;
-      }
-      for (const m of touches)
-        if (!painted.has(m)) {
-          stroke(mark++, 0.8, [w * m.x, h * m.y]);
-          painted.add(m);
-        }
-      const scale = 1 + c.camera * (0.035 + 0.03 * sin(t * 0.31));
-      ctx.drawImage(
-        paper,
-        (w * (1 - scale)) / 2,
-        (h * (1 - scale)) / 2,
-        w * scale,
-        h * scale,
-      );
-
-      if (a.onset > 0.7 && t - last > 0.24) {
-        stroke(mark++, 0.48);
-        last = t;
-      }
-    },
-  };
-}
 function toPoint(base: Pt, len: number, angle: number): Pt {
   return [base[0] + len * sin(angle), base[1] + len * cos(angle)];
 }
@@ -105,9 +9,9 @@ function blend(a: Pt, b: Pt, f: number): Pt {
   return [a[0] * (1 - f) + b[0] * f, a[1] * (1 - f) + b[1] * f];
 }
 export function dance(): World {
-  let phase = 0;
   return {
-    draw({ ctx: g, w, h, p, t, a, c, touches, dt }) {
+    draw(frame) {
+      const { ctx: g, w, h, p, t, a, c, touches, dt, d } = frame;
       const size = Math.min(w, h);
       const bg = g.createLinearGradient(0, 0, 0, h);
       bg.addColorStop(0, "#070419");
@@ -116,11 +20,9 @@ export function dance(): World {
       bg.addColorStop(1, "#09071f");
       g.fillStyle = bg;
       g.fillRect(0, 0, w, h);
-      const rate = a.tempo ? (a.tempo * PI) / 60 : 2.4 + a.movement * 2.1;
-      phase += dt * rate;
-      // Ease the weight transfer toward each estimated beat without snapping a pose.
-      if (a.tempo && !c.reduced)
-        phase += sin(2 * (a.phase * PI - phase)) * dt * 0.9;
+      const phase = d.steps * PI + 0.18 * sin(d.motion * 0.46 + d.g.root);
+      proscenium(frame, phase);
+      if (c.style) return clockwork(frame, phase);
       for (let j = 0; j < 6 * c.density; j++) {
         g.save();
         g.translate(w * (0.5 + 0.46 * sin(j * 3.73)), 0);
@@ -155,9 +57,15 @@ export function dance(): World {
       }
       g.restore();
       for (const i of [-1, 1, 0]) {
-        const x = 0.5 * w + i * Math.min(w * 0.31, size * 0.38);
+        const spacing = 0.78 + 0.35 * d.canopy;
+        const x =
+          0.5 * w +
+          (i * spacing + 0.16 * d.act[1] * sin(phase * 0.62 + i * 1.45)) *
+            Math.min(w * 0.31, size * 0.38);
         const m = touches.findLast((v) => Math.abs(x - w * v.x) < w * 0.18);
-        const spin = m ? clamp(1 - (t - m.t) * 0.64) * m.force : 0;
+        const spin =
+          (m ? clamp(1 - (t - m.t) * 0.64) * m.force : 0) +
+          d.surprise * (i ? 0.52 : 0.26);
         const z = (i ? 0.72 : 1) * Math.min(h / 760, w / 890);
         const u = phase + i * 1.89 + (c.seed % 13) * 0.17,
           step = u * 0.52 + i * 2 + 0.5 * sin(t * 0.31 + a.progress * 3);
@@ -178,7 +86,10 @@ export function dance(): World {
           PI + 0.2 * sin(step * 1.53) + 0.1 * cos(u),
         );
         g.save();
-        g.translate(x, h * (i ? 0.705 : 0.782));
+        g.translate(
+          x,
+          h * ((i ? 0.705 : 0.782) - d.act[2] * (i ? 0.035 : 0.22)),
+        );
         g.scale(z, z);
         g.fillStyle = p[i + 1] + "43";
         g.beginPath();
@@ -236,7 +147,12 @@ export function dance(): World {
             chest[0] + dir * 24,
             chest[1] + dir * 12 * sin(u),
           ];
-          const angle = dir * (1.3 + 1.07 * sin(step + dir * 0.75) + spin * 2);
+          const angle =
+            dir *
+            (1.3 +
+              d.transformation * 0.6 +
+              1.07 * sin(step + dir * 0.75) +
+              spin * 2);
           const elbow = toPoint(shoulder, 69, angle);
           const wrist = toPoint(
             elbow,
@@ -310,6 +226,7 @@ export function dance(): World {
         g.stroke();
         g.fillStyle = p[1];
         g.fillRect(-25, -4, 41, 6);
+        mask(g, i, main, t);
         g.restore();
       }
     },

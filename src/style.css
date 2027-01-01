@@ -1257,3 +1257,289 @@ video {
     margin-right: 103px;
   }
 }
+.styleLabel {
+  margin-left: 6px;
+  padding-left: 17px;
+  border-left: 1px solid #ffffff50;
+  gap: 7px;
+  font-size: 13px;
+  color: #e6dfdf;
+  text-shadow: 0 1px 5px #000;
+}
+.styleLabel svg {
+  width: 16px;
+  height: 16px;
+}
+.lightArt .shade {
+  background: linear-gradient(
+    #050408b8,
+    transparent 23%,
+    transparent 49%,
+    #040406bf 80%,
+    #040406de
+  );
+}
+.direction {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.direction h3 {
+  margin-top: 0;
+}
+.direction b {
+  font: 500 21px var(--display);
+  color: #ffac88;
+}
+.direction div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.direction span {
+  color: #d6d4df;
+}
+.direction p:last-child {
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+.sheet.gallery {
+  width: min(920px, 94vw);
+}
+.gallery .grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 11px;
+}
+.grid button {
+  font-size: clamp(11px, 1.36vw, 13px);
+}
+.grid img {
+  height: auto;
+  display: block;
+}
+.variations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.variations button {
+  justify-content: flex-start;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  gap: 15px;
+}
+.variations button img {
+  width: 40%;
+  height: 94px;
+  object-fit: cover;
+}
+.variations svg {
+  margin-left: auto;
+  margin-right: 16px;
+}
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 13px;
+}
+.feature img {
+  width: 114px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.feature b,
+.saved.tape b {
+  font-size: 15px;
+  display: block;
+}
+.feature small,
+.tape small {
+  display: block;
+  font-weight: 450;
+  color: #c8c7d2;
+  margin-top: 4px;
+}
+.tape button:first-child svg {
+  margin-left: auto;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.tapeStop {
+  position: absolute;
+  top: 28px;
+  left: 26%;
+  padding: 0 15px;
+  z-index: 2;
+  color: #ff845e;
+  height: 38px;
+}
+.tapeStop svg {
+  fill: currentColor;
+  width: 13px;
+}
+.performance .exit {
+  animation: disappear 1.8s ease forwards;
+}
+.performance .exit:hover,
+.performance .exit:focus-visible {
+  animation: none;
+  opacity: 0.85;
+}
+@keyframes disappear {
+  0%,
+  65% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 1080px) {
+  .tapeStop {
+    top: 90px;
+    left: var(--edge);
+  }
+  .strip button {
+    width: 5.64vw;
+  }
+  .strip {
+    gap: 9px;
+  }
+  .modes .pill {
+    padding: 0 13px;
+  }
+}
+@media (max-width: 905px) {
+  nav .library span {
+    display: none;
+  }
+  .modes .pill:last-child span {
+    display: none;
+  }
+  .modes .pill:last-child {
+    padding: 0;
+    width: 43px;
+  }
+  .logo {
+    font-size: 19px;
+  }
+  .strip {
+    gap: 8px;
+  }
+}
+@media (max-width: 700px) {
+  .strip button {
+    width: 5.3vw;
+  }
+}
+@media (max-width: 660px) {
+  .sheet.gallery {
+    width: auto;
+  }
+  .gallery .grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .gallery .grid button {
+    font-size: 12px;
+  }
+  .variations {
+    gap: 9px;
+    position: sticky;
+    bottom: -24px;
+    background: #151519;
+    padding: 6px 0 16px;
+  }
+  .variations button {
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    padding-bottom: 6px;
+  }
+  .variations button img {
+    width: 100%;
+    height: 46px;
+  }
+  .variations svg {
+    display: none;
+  }
+  .styleLabel {
+    display: none;
+  }
+  .tapeStop {
+    top: 74px;
+    left: 14px;
+    height: 34px;
+  }
+  nav {
+    gap: 4px;
+  }
+  .strip button {
+    width: auto;
+    aspect-ratio: 0.89;
+    min-height: 39px;
+  }
+  .strip {
+    gap: 7px;
+  }
+  .modes .pill:last-child {
+    width: 35px;
+  }
+  .sheet select {
+    max-width: 58%;
+  }
+}
+@media (max-width: 368px) {
+  nav .pill {
+    width: 35px;
+    height: 35px;
+  }
+  .logo {
+    font-size: 14px;
+  }
+  .logo img {
+    width: 24px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .strip button {
+    width: 4.3vw;
+    aspect-ratio: 1.1;
+    min-height: 0;
+  }
+  .styleLabel {
+    display: none;
+  }
+  .modes .pill {
+    height: 34px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .title button:first-child {
+    font-size: 14px;
+  }
+  .nav,
+  .modes,
+  .selection,
+  .collection {
+    gap: 5px;
+  }
+  .title .icon {
+    width: 27px;
+  }
+  .dock {
+    top: 44%;
+  }
+  .tapeStop {
+    top: 58px;
+  }
+}

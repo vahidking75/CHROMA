@@ -1,3 +1,4 @@
+import { citadel } from "./citadel";
 import * as T from "three";
 import { random, type World } from "../model";
 import { disposeScene } from "./gpu";
@@ -133,12 +134,25 @@ export function dream(gl: T.WebGLRenderer): World {
     scene.add(group);
     return group;
   });
+  const districts = citadel(scene);
   let pan = 0,
     rise = 0;
   return {
-    draw({ w, h, a, p, c, ctx, t, touches, budget, dt }) {
+    draw(frame) {
+      const { w, h, a, p, c, ctx, t, touches, budget, dt, d } = frame;
+      const garden = c.style === 1;
+      districts(frame);
+
+      const opening = d.act[3] * (c.reduced ? 0.12 : 1);
+      steps.visible = !garden;
+      mesh.visible = !garden;
+      ground.scale.y = garden ? 0.13 : 1;
+      ground.material.color.set(garden ? p[4] : "#170c35");
+      ground.material.roughness = garden ? 0.24 : 0.68;
+      scene.fog!.color.set(garden ? p[4] : p[3]);
+      (scene.fog as T.FogExp2).density = garden ? 0.046 : 0.029;
       const target = touches.at(-1);
-      const drift = t * 0.4 + c.seed + a.progress * 5;
+      const drift = t * 0.4 + c.seed + a.progress * 5 + d.transformation;
       pan += ((target ? (target.x - 0.5) * 4 : 0) - pan) * dt * 2;
       rise += ((target ? (0.5 - target.y) * 3 : 0) - rise) * dt * 2;
       cam.aspect = w / h;
@@ -147,14 +161,21 @@ export function dream(gl: T.WebGLRenderer): World {
       cam.position.set(
         pan + c.camera * Math.sin(drift * 0.52) * 1.4,
         2.3 + rise + c.camera * (Math.sin(drift * 0.83) * 0.54 + a.voice),
-        6.8 + c.camera * 1.4 * Math.cos(drift * 0.64),
+        6.8 - opening * 3.2 + c.camera * 1.4 * Math.cos(drift * 0.64),
       );
-      cam.lookAt(0, 2.24, -12);
-      cam.rotateZ(0.057 * Math.sin(drift) * c.camera);
+      cam.lookAt(d.transformation * 3, garden ? 4 : 2.24, -12);
+      cam.rotateZ(
+        (0.057 * Math.sin(drift) +
+          0.38 * d.surprise * d.gravity +
+          1.87 * d.act[2]) *
+          c.camera,
+      );
       sky.material.uniforms.hue.value
-        .set(p[2])
+        .set(garden ? p[4] : p[2])
         .convertLinearToSRGB()
-        .multiplyScalar(0.62 + 0.18 * Math.sin(a.section + t * 0.32));
+        .multiplyScalar(
+          0.62 - 0.32 * d.act[1] + 0.18 * Math.sin(a.section + t * 0.32),
+        );
       sky.material.uniforms.time.value = t;
       lamp.color.set(p[0]);
       light.color.set(p[4]);
@@ -163,24 +184,41 @@ export function dream(gl: T.WebGLRenderer): World {
       mesh.material.opacity = 0.12 * c.complexity + 0.08 * a.treble;
       ground.position.z = -19 + Math.sin(t * 0.26) * 4;
       rings.forEach((r, i) => {
+        r.visible = garden ? i < 3 : i < 5;
+        if (garden) {
+          r.position.set(
+            (i - 1) * 5,
+            4.5 + 1.6 * Math.sin(t * 0.32 + i),
+            -9 - i,
+          );
+          r.rotation.x = 0.91 + Math.sin(t * 0.44) * 0.59;
+        } else {
+          r.position.set(1.8 * Math.sin(0.63 * i + t * 0.13), 2, -10 - i * 3);
+        }
         r.material.color
           .set(p[i % 2 ? 0 : 4])
           .lerp(new T.Color(p[1]), 0.3 + 0.25 * Math.sin(i + t));
         r.rotation.y =
           Math.sin(i * 0.42 + t * 0.37) * (0.26 + a.movement * 0.42);
         r.scale.setScalar(
-          0.94 + 0.065 * Math.sin(t * 1.3 - i * 0.6) + 0.1 * a.bass,
+          (garden ? 0.51 : 0.94) +
+            0.38 * opening +
+            0.065 * Math.sin(t * 1.3 - i * 0.6) +
+            0.1 * a.bass,
         );
       });
-      islands.count = Math.min(50, Math.round(32 * c.density * budget));
+      islands.count = Math.min(
+        50,
+        Math.round((garden ? 19 : 11) * c.density * budget),
+      );
       rocks.forEach(({ x, y, z, scale }, i) => {
         dummy.position.set(
           x,
           y + Math.sin(t * 0.47 + i) * (0.64 + a.voice),
           z + 4 * Math.sin(t * 0.14 + i),
         );
-        dummy.scale.setScalar(scale);
-        dummy.rotation.set(Math.PI, t * 0.11 + i, 0);
+        dummy.scale.setScalar(scale * (0.5 + d.scale * 0.37));
+        dummy.rotation.set(Math.PI * (1 + d.gravity * 0.41), t * 0.11 + i, 0);
         dummy.updateMatrix();
         islands.setMatrixAt(i, dummy.matrix);
       });
@@ -189,11 +227,13 @@ export function dream(gl: T.WebGLRenderer): World {
       for (let i = 0; i < 90; i++) {
         const j = i % 45,
           dir = i < 45 ? -1 : 1,
-          angle = j * 0.052 + t * 0.08;
+          angle = j * 0.052 + t * 0.08 + d.transformation * 0.73;
         dummy.rotation.set(0, -dir * angle, 0);
         dummy.position.set(
           dir * (4 - 3 * Math.cos(angle)),
-          j * 0.159 - 1.1,
+          j * 0.159 -
+            1.1 +
+            Math.sin(j * 0.26 + d.motion * 0.51) * (0.39 + 1.17 * d.surprise),
           -1 - j * 0.42 + Math.sin(angle) * 1.2,
         );
         dummy.updateMatrix();
@@ -202,9 +242,11 @@ export function dream(gl: T.WebGLRenderer): World {
       steps.instanceMatrix.needsUpdate = true;
       rays.forEach((r, i) => {
         const m = touches.at(-1 - i);
-        r.visible = !!m || i < 4 * c.density;
+        r.visible = !!m || i < 4 * c.density + 8 * d.act[0];
         r.position.set(
-          m ? (m.x - 0.5) * 10 * cam.aspect : Math.sin(i * 4 + t * 0.36) * 7,
+          m
+            ? (m.x - 0.5) * 10 * cam.aspect
+            : Math.sin(i * 0.47 + t * 0.36) * 5 + Math.cos(i * 2.3 + t) * 1.5,
           m ? (1 - m.y) * 7 + t - m.t : 5 + Math.cos(i + t * 0.6) * 1.4,
           m ? -2 - (t - m.t) * 2 : -i * 2,
         );

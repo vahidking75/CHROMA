@@ -44,7 +44,7 @@ for (const kind of [firefox, chromium, webkit]) {
         .evaluate((el) => [el.width, el.height, el.toDataURL().length]),
     );
     await page.screenshot({ path: ".test-results/" + name + ".jpg" });
-    await click("Cosmic Organism");
+    await click("Cosmic Anatomy");
     if (kind !== firefox) await page.touchscreen.tap(100, 208);
     await click("Play");
     await page.waitForTimeout(1400);
@@ -60,7 +60,7 @@ for (const kind of [firefox, chromium, webkit]) {
     await click("Lagoon");
     await click("Close");
     await click("Visualizers");
-    assert.equal(await page.locator(".grid img").count(), 6);
+    assert.equal(await page.locator(".grid img").count(), 8);
     await click("Close");
     await click("Discover");
     await click("Fullscreen");

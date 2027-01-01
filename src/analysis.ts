@@ -1,3 +1,4 @@
+import { arrange, type BandFrame } from "./score";
 import FFT from "fft.js";
 import { clamp, empty } from "./model";
 const mean = (xs: number[]) =>
@@ -25,6 +26,7 @@ export function analyze(samples: Float32Array, rate: number) {
     tone: number[] = [],
     texture: number[] = [],
     bass: number[] = [];
+  const frames: BandFrame[] = [];
   const prev = new Float32Array(N / 2),
     chroma = new Float32Array(12);
   for (let offset = 0; offset < samples.length; offset += step) {
@@ -36,6 +38,11 @@ export function analyze(samples: Float32Array, rate: number) {
     }
     fft.realTransform(out, input);
     chroma.fill(0);
+    const bands = [0, 0, 0, 0, 0, 0];
+    let centroid = 0,
+      rough = 0,
+      previous = 0,
+      partials = 0;
     let low = 0,
       all = 0,
       vocal = 0,
@@ -46,6 +53,20 @@ export function analyze(samples: Float32Array, rate: number) {
     for (let i = 2; i < N / 2; i++) {
       const f = (i * rate) / N,
         mag = Math.sqrt(out[2 * i] ** 2 + out[2 * i + 1] ** 2) / N;
+      bands[
+        f < 65 ? 0 : f < 200 ? 1 : f < 500 ? 2 : f < 1600 ? 3 : f < 4200 ? 4 : 5
+      ] += mag;
+      centroid += mag * f;
+      rough += Math.min(previous, mag);
+      previous = mag;
+      if (
+        i > 3 &&
+        i < N / 2 - 1 &&
+        mag > 0.001 &&
+        mag > Math.hypot(out[2 * i - 2], out[2 * i - 1]) / N &&
+        mag > Math.hypot(out[2 * i + 2], out[2 * i + 3]) / N
+      )
+        partials++;
       const m = Math.log1p(mag * 300);
       change += Math.max(0, m - prev[i]);
       prev[i] = m;
@@ -61,6 +82,18 @@ export function analyze(samples: Float32Array, rate: number) {
         }
       }
     }
+    const weights = bands.map((x) => x / (all + 0.0001));
+    frames.push({
+      bands: weights,
+      chroma: Array.from(chroma),
+      rough: clamp((rough / (all + 0.0001) - 0.38) * 1.9),
+      centroid: clamp(centroid / (all + 0.001) / 5000),
+      harmonics: clamp(partials / 21),
+      formants:
+        clamp(Math.sqrt(weights[2] * weights[3]) * 4) *
+        clamp(weights[4] * 6) *
+        clamp((partials - 1) / 5),
+    });
     energy.push(Math.sqrt(sum / N));
     flux.push(change);
     bass.push(low / (all + 0.001));
@@ -126,30 +159,18 @@ export function analyze(samples: Float32Array, rate: number) {
       }
     }
   }
-  const blocks = [] as { start: number; power: number; kind: string }[];
-  const span = Math.round(fps * (bpm ? 960 / bpm : 8));
-  for (let i = 0; i < energy.length; i += span) {
-    const current = mean(energy.slice(i, i + span)) / norm,
-      delta = current - (blocks.at(-1)?.power ?? current);
-    blocks.push({
-      start: i / fps,
-      power: current,
-      kind:
-        i === 0
-          ? "Opening"
-          : delta > 0.22
-            ? "Surge"
-            : delta < -0.18
-              ? "Break"
-              : current > 0.78
-                ? "Peak"
-                : current < 0.34
-                  ? "Quiet"
-                  : delta > 0.07
-                    ? "Build"
-                    : "Flow",
-    });
-  }
+  const normalized = energy.map((v) => clamp(v / norm));
+  const score = arrange({
+    frames,
+    energy: normalized,
+    flux,
+    fps,
+    voice,
+    pitch,
+    onsets,
+    bpm,
+    anchor,
+  });
   const wave = Array.from({ length: 800 }, (_, i) => {
     const n = Math.floor((i * energy.length) / 800);
     return clamp(
@@ -161,7 +182,7 @@ export function analyze(samples: Float32Array, rate: number) {
     anchor,
     fps,
     wave,
-    blocks,
+    ...score,
     range: Math.round(
       20 * Math.log10((level(0.95) + 0.00001) / (level(0.1) + 0.00001)),
     ),
@@ -169,7 +190,6 @@ export function analyze(samples: Float32Array, rate: number) {
     energy: energy.map((v) => clamp(v / norm)),
     onsets,
     pitch,
-    voice,
     tone,
     texture,
     bass,
@@ -207,7 +227,20 @@ export function interpret(
         r.blocks.findLastIndex((b) => b.start <= time),
       )
     : 0;
-  const phase = r?.bpm ? (((time - r.anchor) * r.bpm) / 60 + 2) % 1 : 0;
+  const cue = r?.cues[Math.floor(i / r.hop)],
+    index = r?.beats[i] ?? -1;
+  const tick = r?.grid[index],
+    next = r?.grid[index + 1],
+    tempo = cue?.tempo ?? 0;
+  const phase =
+    tempo && tick
+      ? clamp(
+          (time - tick.time) /
+            (next && next.time - tick.time < 1.1
+              ? next.time - tick.time
+              : 60 / tempo),
+        )
+      : 1;
   const energy = clamp(
     (r?.energy[i] ?? clamp(rms * 6)) * 0.58 +
       clamp(rms / (0.02 + (r?.rms ?? 0.1) * 1.4)) * 0.42,
@@ -221,21 +254,36 @@ export function interpret(
   const aggression = clamp(onset * 0.47 + bass * 0.27 + texture * 0.35);
   const melancholy = calm * (1 - texture) * (0.5 + 0.5 * mid);
   const euphoria = clamp(energy * (0.4 + texture) + movement * 0.24);
-  const voice = r?.voice[i] || 0;
+  const voice = cue?.vocal || 0;
   const auto = r ? profile(r) : { character: 0, colorShift: 0 };
   const arc = r
     ? clamp(0.45 * (time / duration || 0) + 0.55 * r.blocks[section].power)
     : 0;
   return {
     ...a,
+    lowMid: live[4] ?? 0,
+    upperMid: live[5] ?? 0,
+    down: tick?.down ? Math.exp(-7 * phase) * (cue?.downConfidence ?? 0) : 0,
+    anticipation: cue?.rise ?? 0,
+    resolution: cue?.resolution ?? 0,
+    mystery: calm * (1 - (cue?.chordConfidence ?? 0)) * 0.65 + 0.35 * tension,
+    playful: movement * (0.32 + (cue?.syncopation ?? 0)),
+    space: clamp(1 - energy * 0.65 + texture * 0.24),
+    intimacy: clamp(voice * 0.72 + calm * 0.48),
+    electronic: clamp(
+      (cue?.tempoConfidence ?? 0) * 0.52 +
+        (cue?.pulse ?? 0) * 0.4 +
+        bass * 0.21,
+    ),
+
     ...auto,
     arc,
-    tempo: r?.bpm || 0,
+    tempo,
     progress: duration ? time / duration : 0,
     section,
     phase,
     energy,
-    beat: r?.bpm ? Math.exp(-phase * 7) * energy : onset,
+    beat: tempo ? Math.exp(-phase * 7) * energy : onset,
     sub,
     bass,
     mid,

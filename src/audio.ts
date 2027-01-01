@@ -18,6 +18,11 @@ export class Music {
   a = { ...empty };
   worker?: Worker;
   job = 0;
+  trackId = "solar-drift";
+  resetMeters() {
+    this.a = { ...empty };
+    this.rms = this.last = this.transient = 0;
+  }
   async connect() {
     if (!this.context) {
       const ac = (this.context = new AudioContext());
@@ -53,6 +58,7 @@ export class Music {
   }
   async analyze(file?: File) {
     const job = ++this.job;
+    this.trackId = file ? "" : "solar-drift";
     this.report = undefined;
     this.worker?.terminate();
     this.a = { ...empty };
@@ -63,7 +69,7 @@ export class Music {
     }
     const buffer = await file.arrayBuffer();
     const id = crypto.subtle
-      ? "fft-v1:" +
+      ? "fft-v5:" +
         Array.from(
           new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
         ).join("-")
@@ -72,6 +78,8 @@ export class Music {
       ? await get<Report>(id).catch(() => undefined)
       : undefined;
     if (job !== this.job) return;
+    this.trackId =
+      id?.split(":")[1] ?? [file.name, file.size, file.lastModified].join("-");
     if (cached) return (this.report = cached);
     const audio = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(
       buffer,
@@ -123,8 +131,10 @@ export class Music {
     const bands = [
       band(20, 65),
       band(65, 200),
-      band(200, 3000),
-      band(3000, 12000),
+      band(500, 1600),
+      band(4200, 12000),
+      band(200, 500),
+      band(1600, 4200),
     ];
     const a = interpret(
       this.report,
