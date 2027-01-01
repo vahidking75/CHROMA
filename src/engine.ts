@@ -1,5 +1,5 @@
 import { vista } from "./worlds/vista";
-import { MediaClock } from "./pulse";
+import { MediaClock, visualSyncTime, accentScale } from "./pulse";
 import { silk } from "./worlds/silk";
 import { pavilion } from "./worlds/pavilion";
 import { geometry } from "./worlds/geometry";
@@ -299,7 +299,8 @@ export class Studio {
       (this.gl.domElement.width !== w || this.gl.domElement.height !== h)
     )
       this.gl.setSize(w, h, false);
-    const a = this.music.read(c, dt, elTime);
+    const syncTime = visualSyncTime(elTime, c.syncOffset ?? 0, media.duration);
+    const a = this.music.read(c, dt, syncTime);
     const auto = c.auto && !paused;
     if (
       paused &&
@@ -314,7 +315,7 @@ export class Studio {
     const d = (this.direction = this.director.at(
       this.music.report,
       c,
-      elTime,
+      syncTime,
       a,
       this.gestures.encounters,
     ));
@@ -347,9 +348,7 @@ export class Studio {
     ctx.translate(w * (0.5 + c.x), h * (0.5 + c.y));
     const swell =
       c.zoom *
-      (1 +
-        a.kick *
-          [0.04, 0.035, 0.024, 0.03, 0.012, 0.021, 0.025, 0.021, 0][c.scene]);
+      accentScale(a.beat, a.kick, c.scene, c.safe, c.reduced);
     ctx.scale(swell, swell);
     ctx.translate(-w / 2, -h / 2);
     const config = {

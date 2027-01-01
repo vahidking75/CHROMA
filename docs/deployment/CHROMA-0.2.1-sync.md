@@ -1,0 +1,14 @@
+# CHROMA 0.2.1 — timing hotfix
+Based on production 0.2.0 (0c5d5c4c0ff9b63163e723cab29e517c57c0f290). No art families removed, no new model downloads or audio uploads.
+- During playback exact beat timestamps, not quantized FFT frame indices, drive beat phase and the director. The published demo's 115 grid beats previously incurred a median 11.7 ms (maximum 23.15 ms) extra index delay, excluding detector and hardware latency.
+- Beat and downbeat envelopes no longer receive a redundant 65 ms smoothing pass. For an illustrative ideal 120 BPM beat sampled at 60 Hz, the previous normalized envelope peaked at 50 ms; the revised envelope peaks at 16.7 ms. This is a software-envelope comparison, not a physical A/V latency measurement.
+- Bass attacks peak at 14 ms rather than 34 ms. Continuous responsive scaling is increased on every family, while safe/reduced motion is honored.
+- Creative controls: persistent -500 to +500 ms visual timing, positive means visuals earlier. Actual device-specific latency needs calibration.
+- The existing voice-like probability now drives a continuous per-frame envelope in addition to phrase estimates and faster response. The detector is still a heuristic and not a singing voice recognizer or source separator.
+- 15 automated tests pass (including new exact-time, visual accent, offset and vocal-envelope regressions). TypeScript and Vite build passed.
+
+## Next engineering campaign
+See the [Web Audio API output timestamps](https://www.w3.org/TR/webaudio/#dom-audiocontext-getoutputtimestamp) for aligning a sample clock with the actual output device. Use a calibrated mapping, not an unverified assumption about media-element time.
+Benchmark the current analysis against [Essentia](https://essentia.upf.edu/tutorial_rhythm_beatdetection.html) / [Essentia.js](https://mtg.github.io/essentia.js/) beat tracking, including half/double tempo, meter and offbeats, and [BeatNet](https://github.com/mjhydri/BeatNet)-class time-resolved beat/downbeat/meter inference.
+Benchmark a dedicated [voice/instrumental classifier](https://mtg.github.io/essentia-labs/news/tensorflow/2020/01/16/tensorflow-models-released/) or singing segmentation model on task-specific labeled authorized fixtures, including solo instruments and sustained vowels, with timing and false-positive metrics. Consider [Demucs](https://github.com/facebookresearch/demucs)-class source separation only for a suitable optional offline high-quality analysis mode. [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/) could run a compatible model locally via WASM/WebGPU. Verify actual model licenses, memory, battery, Safari support, and performance before shipping. No audio upload without permission.
+A measured per-genre beat/timing and vocal accuracy acceptance gate is required; distinguish frame cadence, audio timing, detector accuracy and visual artistic response. Do not treat a high frame rate as proof of correct musical synchronization.

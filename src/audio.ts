@@ -160,10 +160,13 @@ export class Music {
 
     a.voice *= c.vocal;
     a.onset *= c.rhythm;
-    a.beat *= c.rhythm;
-    a.bass = (a.bass * 0.55 + a.sub * 0.25 + a.beat * 0.2) * c.rhythm;
+    // Preserve the exact phase and fast musical envelope; smoothing the beat
+    // a second time used to add an avoidable delay.
+    this.a.beat = clamp(a.beat * strength, 0, 1.45);
+    this.a.down = clamp(a.down * strength, 0, 1.45);
+    a.bass = (a.bass * 0.55 + a.sub * 0.25 + this.a.beat * 0.2) * c.rhythm;
     for (const key of Object.keys(a) as (keyof typeof a)[]) {
-      if (key === "kick") continue;
+      if (key === "kick" || key === "beat" || key === "down") continue;
       if (["character", "colorShift", "arc"].includes(key)) {
         this.a[key] +=
           ((c.auto ? a[key] : 0) - this.a[key]) * (1 - Math.exp(-dt / 2.4));
@@ -174,7 +177,8 @@ export class Music {
       else {
         const tau = ["beat", "onset"].includes(key)
           ? 0.065
-          : ["tone", "voice", "calm", "tension"].includes(key)
+          : key === "voice" ? (a.voice > this.a.voice ? 0.075 : 0.24)
+          : ["tone", "calm", "tension"].includes(key)
             ? 0.48
             : 0.16;
         const value = clamp(a[key] * c.sensitivity, 0, c.safe ? 0.6 : 1.4);

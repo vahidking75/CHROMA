@@ -41,6 +41,7 @@ export const defaults = {
   fluidity: 1,
   vocal: 1,
   rhythm: 1,
+  syncOffset: 0,
   density: 1,
   camera: 1,
   touch: 1,

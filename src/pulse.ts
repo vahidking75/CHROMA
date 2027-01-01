@@ -73,11 +73,52 @@ export function bassPulse(hits: BassHit[], time: number, tempo: number) {
   for (let i = left - 1; i >= 0; i--) {
     const t = time - hits[i].time;
     if (t > duration) break;
-    const f = t < 0.034 ? t / 0.034 : 1 - (t - 0.034) / (duration - 0.034);
-    const pulse = t < 0.034 ? f * f * (3 - 2 * f) : f * f * f * (4 - 3 * f);
+    const attack = 0.014;
+    const f = t < attack ? t / attack : 1 - (t - attack) / (duration - attack);
+    const pulse = t < attack ? f * f * (3 - 2 * f) : f * f * f * (4 - 3 * f);
     sum = Math.max(sum, hits[i].level * pulse);
   }
   return sum;
+}
+// Frame-index maps are useful for offline summaries but must not drive
+// real-time phase: a beat often lands between two analysis frames.
+export function lastBeatIndex(grid: readonly { time: number }[], time: number) {
+  let left = 0, right = grid.length;
+  while (left < right) {
+    const mid = (left + right) >>> 1;
+    if (grid[mid].time <= time + 1e-9) left = mid + 1;
+    else right = mid;
+  }
+  return left - 1;
+}
+export function rhythmPhase(grid: readonly {time: number; down: boolean; accent: number}[], time: number, tempo: number) {
+  const index = lastBeatIndex(grid, time);
+  const tick = grid[index], next = grid[index + 1];
+  const period = tempo > 0 ? 60 / tempo : 0;
+  // Do not fabricate regular beats across an untracked or silent region.
+  if (!tick || !period) return { index, phase: 1, pulse: 0, down: 0 };
+  const gap = next ? next.time - tick.time : period;
+  const span = gap >= period * 0.55 && gap <= period * 1.55 ? gap : period;
+  const elapsed = Math.max(0, time - tick.time);
+  const phase = Math.min(1, elapsed / span);
+  if (elapsed >= span) return { index, phase, pulse: 0, down: 0 };
+  const attack = Math.min(0.012, span * 0.04);
+  const u = Math.max(0, Math.min(1, elapsed / attack));
+  const pulse = (elapsed < attack ? u * u * (3 - 2 * u) : Math.exp(-(elapsed - attack) / Math.min(0.10, span * 0.22))) * (0.50 + 0.50 * clamp(tick.accent));
+  return { index, phase, pulse, down: tick.down ? pulse : 0 };
+}
+// Device calibration is explicit; HTML media time is not guaranteed to have
+// identical latency semantics on every browser or Bluetooth output.
+export function visualSyncTime(mediaTime: number, offsetMs: number, duration: number) {
+  const offset = Number.isFinite(offsetMs) ? clamp(offsetMs, -500, 500) : 0;
+  return Math.max(0, Math.min(Number.isFinite(duration) ? Math.max(0, duration) : Infinity, mediaTime + offset / 1000));
+}
+// Strong, continuous musical motion without forcing camera movement in
+// reduced-motion/safety modes. World-specific bass accents remain separate.
+export function accentScale(beat: number, kick: number, scene: number, safe: boolean, reduced: boolean) {
+  const perScene = [0.082, 0.065, 0.045, 0.066, 0.032, 0.055, 0.071, 0.055, 0.025];
+  const weight = perScene[scene] ?? 0.045;
+  return 1 + weight * Math.max(clamp(kick, 0, 1.45), 0.7 * clamp(beat, 0, 1.45)) * (reduced ? 0 : safe ? 0.22 : 1);
 }
 // Follow the media clock. Interpolate coarsely quantized readings for at
 // most 80 ms, then hold on buffer starvation. Seeks always re-anchor.

@@ -1,4 +1,4 @@
-import { bassEvents, bassPulse } from "./pulse";
+import { bassEvents, bassPulse, rhythmPhase } from "./pulse";
 import { arrange, type BandFrame } from "./score";
 import FFT from "fft.js";
 import { clamp, empty } from "./model";
@@ -240,20 +240,10 @@ export function interpret(
         r.blocks.findLastIndex((b) => b.start <= time),
       )
     : 0;
-  const cue = r?.cues[Math.floor(i / r.hop)],
-    index = r?.beats[i] ?? -1;
-  const tick = r?.grid[index],
-    next = r?.grid[index + 1],
-    tempo = cue?.tempo ?? 0;
-  const phase =
-    tempo && tick
-      ? clamp(
-          (time - tick.time) /
-            (next && next.time - tick.time < 1.1
-              ? next.time - tick.time
-              : 60 / tempo),
-        )
-      : 1;
+  const cue = r?.cues[Math.floor(i / r.hop)];
+  const tempo = cue?.tempo ?? 0;
+  const rhythmic = rhythmPhase(r?.grid ?? [], time, tempo);
+  const phase = rhythmic.phase;
   const energy = clamp(
     (r?.energy[i] ?? clamp(rms * 6)) * 0.58 +
       clamp(rms / (0.02 + (r?.rms ?? 0.1) * 1.4)) * 0.42,
@@ -267,7 +257,14 @@ export function interpret(
   const aggression = clamp(onset * 0.47 + bass * 0.27 + texture * 0.35);
   const melancholy = calm * (1 - texture) * (0.5 + 0.5 * mid);
   const euphoria = clamp(energy * (0.4 + texture) + movement * 0.24);
-  const voice = cue?.vocal || 0;
+  // Keep the conservative voice-like detector, but do not discard its
+  // time-varying envelope merely because a half-second phrase was rejected.
+  // These are acoustic estimates, not isolated vocals.
+  const pos = Math.max(0, time * (r?.fps ?? 0));
+  const v0 = r?.voice[Math.floor(pos)] ?? 0;
+  const v1 = r?.voice[Math.ceil(pos)] ?? v0;
+  const frameVoice = v0 + (v1 - v0) * (pos - Math.floor(pos));
+  const voice = clamp(Math.max(cue?.vocal ?? 0, clamp((frameVoice - 0.10) / 0.9) * 0.85));
   const auto = r ? profile(r) : { character: 0, colorShift: 0 };
   const arc = r
     ? clamp(0.45 * (time / duration || 0) + 0.55 * r.blocks[section].power)
@@ -277,7 +274,7 @@ export function interpret(
     kick: r ? bassPulse(r.hits, time, tempo || r.bpm) : 0,
     lowMid: live[4] ?? 0,
     upperMid: live[5] ?? 0,
-    down: tick?.down ? Math.exp(-7 * phase) * (cue?.downConfidence ?? 0) : 0,
+    down: rhythmic.down * (cue?.downConfidence ?? 0),
     anticipation: cue?.rise ?? 0,
     resolution: cue?.resolution ?? 0,
     mystery: calm * (1 - (cue?.chordConfidence ?? 0)) * 0.65 + 0.35 * tension,
@@ -297,7 +294,7 @@ export function interpret(
     section,
     phase,
     energy,
-    beat: tempo ? Math.exp(-phase * 7) * energy : onset,
+    beat: tempo ? rhythmic.pulse : onset,
     sub,
     bass,
     mid,

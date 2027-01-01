@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {lastBeatIndex, rhythmPhase, accentScale, bassPulse, visualSyncTime} from "../src/pulse";
+import {interpret, type Report} from "../src/analysis";
+import { Director } from "../src/director";
+import {defaults, empty} from "../src/model";
+const grid=[{time:0.5173,down:true,accent:1},{time:1.0173,down:false,accent:.8},{time:1.4173,down:false,accent:1}];
+test("beat phase uses exact timestamps between FFT frames",()=>{
+  assert.equal(lastBeatIndex(grid, .5172), -1);
+  assert.equal(lastBeatIndex(grid, .5173), 0);
+  assert.equal(rhythmPhase(grid,.5173,120).phase,0);
+  assert.ok(rhythmPhase(grid,.5293,120).pulse>.98);
+  assert.ok(rhythmPhase(grid,.65,120).pulse < .4);
+  assert.equal(rhythmPhase(grid,2.1,0).pulse,0);
+  assert.equal(rhythmPhase(grid,2.1,120).pulse,0);
+  assert.ok(Math.abs(rhythmPhase(grid,1.2173,150).phase-.5)<1e-8);
+});
+test("bass transients peak early, visual accents remain frame-rate independent and accessible",()=>{
+  const hits=[{time:1,level:1}];
+  assert.ok(bassPulse(hits,1.014,120)>.99);
+  assert.equal(bassPulse(hits,.999,120),0);
+  assert.ok(accentScale(0,1,0,false,false)>1.08);
+  assert.equal(accentScale(1,1,0,false,true),1);
+  assert.ok(accentScale(1,1,0,true,false)<1.025);
+  assert.equal(visualSyncTime(1,150,10),1.15);
+  assert.equal(visualSyncTime(1,-200,10),.8);
+  assert.equal(visualSyncTime(.1,-200,10),0);
+});
+test("director and visual beat share exact beat anchor, vocal envelope does not wait for phrase",()=>{
+ const r:Report=JSON.parse(readFileSync("public/demo.json","utf8"));
+ const d=new Director(); const t=r.grid[10].time;
+ const a=interpret(r,t,r.energy.length/r.fps,[0,0,0,0],0,0);
+ assert.ok(Math.abs(d.at(r,defaults,t,a,[]).steps-Math.round(d.at(r,defaults,t,a,[]).steps))<1e-8);
+ assert.ok(a.phase<1e-8);
+ const i=300;
+ r.voice.fill(0); r.cues.forEach(q=>q.vocal=0);
+ r.voice[i]=.72; r.voice[i+1]=.72;
+ const v=interpret(r,(i+.1)/r.fps,84,[0,0,0,0],0,0);
+ assert.ok(v.voice>.5);
+ assert.equal(interpret(r,0,84,[0,0,0,0],0,0).voice,0);
+ const c=d.at(r,defaults,(i+.1)/r.fps,{...empty,voice:v.voice},[]);
+ assert.ok(c.closeness>0);
+});

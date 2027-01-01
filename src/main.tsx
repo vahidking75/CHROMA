@@ -495,6 +495,9 @@ function App() {
         message("Replay ended");
       }
     };
+    get<number>("sync-offset-ms")
+      .then((v) => { if (typeof v === "number" && Number.isFinite(v)) config(old => ({ ...old, syncOffset: clamp(v, -500, 500) })); })
+      .catch(() => {});
     get<Tape[]>("journeys")
       .then((list) => storeTapes(list || []))
       .catch(() => {});
@@ -944,6 +947,13 @@ function App() {
                         )}
                       </div>
                     ))}
+                    <label className="slider">
+                      <span>Visual timing <small>{(c.syncOffset ?? 0) > 0 ? "+" : ""}{c.syncOffset ?? 0} ms</small></span>
+                      <input type="range" aria-label="Visual timing adjustment in milliseconds" min={-500} max={500} step={5} value={c.syncOffset ?? 0}
+                        onChange={e => { const syncOffset = +e.target.value; update({syncOffset}); persist("sync-offset-ms", syncOffset); }} />
+                    </label>
+                    <p>Positive timing makes visuals earlier relative to audio; negative makes them later. Calibrate for headphones or Bluetooth.</p>
+                    <button className="pill glass wide" onClick={() => { update({syncOffset: 0}); persist("sync-offset-ms", 0); }}>Reset visual timing</button>
                     <label className="line">
                       Seed
                       <input

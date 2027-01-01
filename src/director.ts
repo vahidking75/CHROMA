@@ -1,3 +1,4 @@
+import { lastBeatIndex } from "./pulse";
 import { clamp, random, type Config, type Signals } from "./model";
 import { derived, genome } from "./genome";
 import type { Report } from "./analysis";
@@ -35,7 +36,7 @@ export class Director {
   // the grid at an integer beat lets characters land without a pose jump.
   private count(r: Report, time: number) {
     const index =
-      r.beats[Math.min(r.beats.length - 1, Math.floor(time * r.fps))] ?? -1;
+      lastBeatIndex(r.grid, time);
     if (index < 0)
       return ((time - (r.grid[0]?.time ?? 0)) * (r.bpm || 90)) / 60;
     const beat = r.grid[index],
@@ -146,9 +147,10 @@ export class Director {
       before = region(c, prev?.motif ?? 0, Math.max(0, part - 1));
     const mix = (key: keyof typeof current) =>
       before[key] + (current[key] - before[key]) * arrival;
-    const voice = q && next ? q.vocal * (1 - f) + next.vocal * f : a.voice;
+    const phraseVoice = q && next ? (q.vocal * (1 - f) + next.vocal * f) * c.vocal : 0;
+    const voice = Math.max(a.voice, phraseVoice);
     const closeness = clamp(
-      voice * c.vocal * g.vocal * 1.7 + a.intimacy * 0.29,
+      voice * g.vocal * 1.7 + a.intimacy * 0.29,
     );
     const drive = clamp(
       blend(q?.power ?? a.energy, next?.power) * 0.48 +
