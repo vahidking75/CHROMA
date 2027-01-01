@@ -9,11 +9,15 @@ import {
   CircleDot,
   Square,
 } from "lucide-react";
+import { persian } from "./worlds/choreography";
 import { families } from "./genome";
 import { time, type Config } from "./model";
 import type { Tape } from "./journey";
 export const thumb = (scene: number, style = 0, live = false) =>
-  assetURL("release-0.1/" + scene + (style ? "-b" : "") + (live ? ".webp" : ".jpg"));
+  assetURL("release-0.2/" +
+  scene +
+  (["", "-b", "-c", "-d"][style] ?? "") +
+  (live ? ".webp" : ".jpg"));
 export function Gallery({
   c,
   select,
@@ -39,7 +43,7 @@ export function Gallery({
         ))}
       </div>
       <h3>{current.name} · Choose a style</h3>
-      <div className="variations">
+      <div className={"variations" + (chosen === 8 ? " dancers" : "")}>
         {current.styles.map((s, j) => (
           <button
             key={s}
@@ -47,7 +51,10 @@ export function Gallery({
             className={c.scene === chosen && c.style === j ? "selected" : ""}
           >
             <img src={thumb(chosen, j, !c.reduced && !c.safe)} alt="" />
-            {s}
+            <span>
+              {s}
+              {chosen === 8 && <small lang="fa">{persian[j]}</small>}
+            </span>
             {c.scene === chosen && c.style === j && <Check />}
           </button>
         ))}

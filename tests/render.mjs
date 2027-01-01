@@ -61,8 +61,8 @@ await page.evaluate(async () => {
 });
 for (const i of process.argv.slice(2).length
   ? process.argv.slice(2).map(Number)
-  : [0, 1, 2, 3, 4, 5, 6, 7]) {
-  for (let s = 0; s < 2; s++)
+  : [0, 1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (let s = 0; s < (i === 8 ? 4 : 2); s++)
     for (let j = 0; j < Number(process.env.N || 1); j++) {
       const params = [
         i,

@@ -10,6 +10,7 @@ export const hints = [
   "Tap a performer to pass the moon",
   "Drag to unfold • Hold to split the sculpture",
   "Hold to feed • Bring two colonies together",
+  "Tap a dancer for a flourish",
 ];
 export const palettes = [
   ["Solar Flare", "#ff481b", "#ffc776", "#ea385f", "#7354fa", "#53d7ea"],
@@ -54,6 +55,7 @@ export const defaults = {
 };
 export type Config = typeof defaults;
 export const empty = {
+  kick: 0,
   lowMid: 0,
   upperMid: 0,
   down: 0,

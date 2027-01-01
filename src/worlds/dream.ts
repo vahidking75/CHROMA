@@ -174,7 +174,9 @@ export function dream(gl: T.WebGLRenderer): World {
         .set(garden ? p[4] : p[2])
         .convertLinearToSRGB()
         .multiplyScalar(
-          0.62 - 0.32 * d.act[1] + 0.18 * Math.sin(a.section + t * 0.32),
+          0.62 -
+            0.32 * d.act[1] +
+            0.18 * Math.sin(d.part + d.arrival - 1 + t * 0.32),
         );
       sky.material.uniforms.time.value = t;
       lamp.color.set(p[0]);
@@ -204,7 +206,8 @@ export function dream(gl: T.WebGLRenderer): World {
           (garden ? 0.51 : 0.94) +
             0.38 * opening +
             0.065 * Math.sin(t * 1.3 - i * 0.6) +
-            0.1 * a.bass,
+            0.1 * a.bass +
+            0.18 * a.kick,
         );
       });
       islands.count = Math.min(

@@ -32,6 +32,7 @@ try {
     "The Infinite Painter",
     "Impossible Geometry",
     "Microscopic Universe",
+    "Persian Dance",
     "Psychedelic Carnival",
   ]) {
     await click(scene);
@@ -41,7 +42,7 @@ try {
       await page.locator(".stage canvas").evaluate((c) => c.toDataURL().length),
     );
   }
-  assert.equal(new Set(frames).size, 8);
+  assert.equal(new Set(frames).size, 9);
   assert.ok(frames.every((n) => n > 5000));
   console.log("Rendered all scenes", frames);
   await click("Add favorite");

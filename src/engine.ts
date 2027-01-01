@@ -1,76 +1,31 @@
+import { vista } from "./worlds/vista";
+import { MediaClock } from "./pulse";
+import { silk } from "./worlds/silk";
+import { pavilion } from "./worlds/pavilion";
 import { geometry } from "./worlds/geometry";
 import { Director, type Direction } from "./director";
 import { Gestures, type Mark } from "./gestures";
 import { Journey } from "./journey";
 import { micro } from "./worlds/micro";
 import { WebGLRenderer } from "three";
-import {
-  clamp,
-  palettes,
-  type Config,
-  type World,
-  type Touch,
-  type Frame,
-} from "./model";
+import { clamp, palettes, type Config, type World, type Touch } from "./model";
 import { liquid } from "./worlds/gpu";
 import { dream } from "./worlds/dream";
-import { forest, organism, silkFallback } from "./worlds/organic";
+import { forest, organism } from "./worlds/organic";
 import { painting as paint } from "./worlds/painter";
 import { dance } from "./worlds/stage";
 import type { Music } from "./audio";
-export const scenePalettes = [0, 9, 1, 2, 6, 9, 6, 7];
-function horizon({ ctx: g, w, h, p, t, a, touches }: Frame) {
-  const x = w * (0.5 + 0.16 * Math.sin(t * 0.21)),
-    y = 0.46 * h;
-  const sky = g.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#090323");
-  sky.addColorStop(0.5, p[2]);
-  sky.addColorStop(0.54, p[3]);
-  sky.addColorStop(1, "#070422");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = p[1];
-  g.beginPath();
-  g.arc(x, y * 0.75, h * 0.12, 0, 2 * Math.PI);
-  g.fill();
-  for (let i = 0; i < 50; i++) {
-    const z = ((i + t * 3) % 50) / 50;
-    g.strokeStyle = p[4];
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(w * (i / 14 - 1), h);
-    g.stroke();
-    g.fillStyle = p[0] + "9a";
-    g.fillRect(0, y + z ** 3 * 0.54 * h, w, 1);
-    if (i < 9) {
-      g.beginPath();
-      g.ellipse(
-        x,
-        y,
-        h * (0.15 + 0.036 * i + 0.04 * a.bass),
-        h * (0.22 + 0.036 * i),
-        t * 0.31,
-        0,
-        2 * Math.PI,
-      );
-      g.stroke();
-    }
-  }
-  for (const m of touches) {
-    g.beginPath();
-    g.arc(w * m.x, h * m.y, (t - m.t) * 50, 0, 2 * Math.PI);
-    g.stroke();
-  }
-}
+export const scenePalettes = [0, 9, 1, 2, 6, 9, 6, 7, 9];
 export const creators: ((gl?: WebGLRenderer) => World)[] = [
-  (gl) => (gl ? liquid(gl) : { draw: silkFallback }),
-  (gl) => (gl ? dream(gl) : { draw: horizon }),
+  (gl) => (gl ? liquid(gl) : silk()),
+  (gl) => (gl ? dream(gl) : { draw: vista }),
   forest,
   organism,
   paint,
   dance,
   geometry,
   micro,
+  pavilion,
 ];
 export function graphics() {
   const canvas = document.createElement("canvas");
@@ -86,12 +41,25 @@ export function graphics() {
 }
 export class Studio {
   gl = graphics();
+  software = (() => {
+    const context = this.gl?.getContext();
+    const debug = context?.getExtension("WEBGL_debug_renderer_info");
+    return (
+      !context ||
+      (!!debug &&
+        /swiftshader|llvmpipe|software|softpipe/i.test(
+          context.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+        ))
+    );
+  })();
+  softwarePath = false;
   director = new Director();
   direction?: Direction;
   journey = new Journey();
   gestures = new Gestures();
   idle = 0;
   clock = 0;
+  playhead = new MediaClock();
   sampled = 0;
   identity = "";
   epoch = 0;
@@ -100,6 +68,7 @@ export class Studio {
     this.touches = [];
     this.active.clear();
     this.gestures.clear();
+    this.dissolve = undefined;
     this.scene = -1;
     this.idle = 0;
     this.time = 0;
@@ -134,6 +103,8 @@ export class Studio {
   frame = 0;
   last = 0;
   budget = 1;
+  stable = 0;
+  dissolve?: { image: HTMLCanvasElement; start: number };
   fps = 0;
   locked = false;
   touches: Touch[] = [];
@@ -180,8 +151,13 @@ export class Studio {
   render = (now: number) => {
     this.frame = requestAnimationFrame(this.render);
     if (document.hidden) return;
-    const elTime = this.music.el.currentTime,
-      paused = this.music.el.paused;
+    const media = this.music.el,
+      paused = media.paused;
+    const elTime = this.playhead.read(
+      media.currentTime,
+      now,
+      !paused && !media.seeking && media.readyState >= 3,
+    );
     const playback = this.journey.tick(elTime, this.config);
     const c = playback.c;
     if (
@@ -201,10 +177,25 @@ export class Studio {
     }
     const advance = elTime - this.clock;
     this.clock = elTime;
-    const identity = [c.scene, c.style, c.seed].join("/");
+    const fast =
+      (c.scene === 0 || c.scene === 1 || c.scene === 6) &&
+      this.software &&
+      (!this.gl || c.quality === "Adaptive" || c.quality === "Low");
+    const identity = [c.scene, c.style, c.seed, fast].join("/");
     if (this.identity !== identity) {
+      const transition =
+        this.scene === 8 && c.scene === 8 && !paused && !c.reduced;
+      const sameStage = this.scene === 8 && c.scene === 8;
       this.identity = identity;
       this.reset();
+      if (sameStage) this.scene = 8;
+      if (transition) {
+        const image = document.createElement("canvas");
+        image.width = this.canvas.width;
+        image.height = this.canvas.height;
+        image.getContext("2d")!.drawImage(this.canvas, 0, 0);
+        this.dissolve = { image, start: now };
+      }
     }
     if (advance && paused) this.force = true;
     // A static paused frame avoids background GPU load on software renderers.
@@ -228,8 +219,7 @@ export class Studio {
       !playback.marks.length &&
       !this.active.size &&
       this.last &&
-      now - this.last <
-        (paused ? (c.reduced ? 500 : 39) : this.budget < 0.66 ? 31 : 14)
+      now - this.last < (paused ? (c.reduced ? 500 : 39) : 0)
     )
       return;
     this.force = false;
@@ -243,14 +233,16 @@ export class Studio {
     if (c.scene !== this.scene || this.quality !== c.quality) {
       if (c.scene !== this.scene) {
         this.world?.dispose?.();
-        this.world = creators[c.scene](this.gl);
+        this.softwarePath = fast;
+        this.world = creators[c.scene](fast ? undefined : this.gl);
         this.scene = c.scene;
         this.time = 0;
         this.touches = [];
         this.active.clear();
       }
       this.quality = c.quality;
-      this.budget = 1;
+      this.stable = 0;
+      this.budget = c.quality === "Adaptive" && !paused ? 0.84 : 1;
       this.baseline = now;
       this.frames = 0;
     }
@@ -260,8 +252,16 @@ export class Studio {
       this.frames = 0;
       this.baseline = now;
       if (!this.locked && c.quality === "Adaptive" && !paused) {
-        if (this.fps < 27) this.budget = Math.max(0.45, this.budget - 0.18);
-        else if (this.fps > 49) this.budget = Math.min(1, this.budget + 0.08);
+        if (this.fps < 41) {
+          this.budget = Math.max(
+            c.scene === 8 ? 0.64 : 0.38,
+            this.budget * clamp(Math.sqrt(this.fps / 52), 0.55, 0.86),
+          );
+          this.stable = 0;
+        } else if (this.fps > 56 && ++this.stable >= 6) {
+          this.budget = Math.min(1, this.budget + 0.055);
+          this.stable = 0;
+        } else if (this.fps <= 56) this.stable = 0;
       }
     }
     const budget =
@@ -276,8 +276,13 @@ export class Studio {
       const W = el.clientWidth || 1,
         H = el.clientHeight || 1;
       const scale =
-        Math.min(Math.max(1, devicePixelRatio), Math.sqrt(2200000 / (W * H))) *
-        budget;
+        Math.min(
+          Math.max(1, devicePixelRatio),
+          Math.sqrt(
+            (c.quality === "Adaptive" && this.software ? 890000 : 2200000) /
+              (W * H),
+          ),
+        ) * budget;
       const w = Math.max(2, 2 * Math.round((W * scale) / 2)),
         h = Math.max(2, 2 * Math.round((H * scale) / 2));
       if (el.width !== w || el.height !== h) {
@@ -288,12 +293,13 @@ export class Studio {
     const w = el.width,
       h = el.height;
     if (
+      !this.softwarePath &&
       (c.scene < 2 || c.scene === 6) &&
       this.gl &&
       (this.gl.domElement.width !== w || this.gl.domElement.height !== h)
     )
       this.gl.setSize(w, h, false);
-    const a = this.music.read(c, dt);
+    const a = this.music.read(c, dt, elTime);
     const auto = c.auto && !paused;
     if (
       paused &&
@@ -339,7 +345,12 @@ export class Studio {
     ctx.fillStyle = "#040409";
     ctx.fillRect(0, 0, w, h);
     ctx.translate(w * (0.5 + c.x), h * (0.5 + c.y));
-    ctx.scale(c.zoom, c.zoom);
+    const swell =
+      c.zoom *
+      (1 +
+        a.kick *
+          [0.04, 0.035, 0.024, 0.03, 0.012, 0.021, 0.025, 0.021, 0][c.scene]);
+    ctx.scale(swell, swell);
     ctx.translate(-w / 2, -h / 2);
     const config = {
       ...c,
@@ -400,8 +411,24 @@ export class Studio {
       budget: Math.min(1, budget),
     });
     ctx.restore();
+    if (this.dissolve) {
+      const u = clamp((now - this.dissolve.start) / 260);
+      if (u >= 1 || paused) this.dissolve = undefined;
+      else {
+        ctx.save();
+        ctx.globalAlpha = 1 - u * u * (3 - 2 * u);
+        ctx.drawImage(this.dissolve.image, 0, 0, w, h);
+        ctx.restore();
+      }
+    }
     if (!el.dataset.ready) el.dataset.ready = "true";
-    if (c.scene !== 0 && config.intensity > 1 && !c.safe) {
+    if (
+      c.scene !== 0 &&
+      c.scene !== 8 &&
+      !auto &&
+      config.intensity > 1 &&
+      !c.safe
+    ) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = (config.intensity - 1) * 0.65;

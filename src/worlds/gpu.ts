@@ -108,7 +108,7 @@ export function liquid(gl: T.WebGLRenderer): World {
         d.event?.type ?? -1,
       );
       uniforms.res.value.set(w, h);
-      uniforms.profile.value.set(a.character, a.colorShift, a.arc, 0);
+      uniforms.profile.value.set(a.character, a.colorShift, a.arc, a.kick);
       uniforms.motion.value.set(
         t * 0.63,
         (((c.seed - 42) * 0.71) % 100) +
@@ -141,7 +141,7 @@ export function liquid(gl: T.WebGLRenderer): World {
         else v.set(0, 0, 0, 0);
       });
       dust.setDrawRange(0, Math.floor(3400 * c.density * budget));
-      if (waves) {
+      if (waves && (touches.length || a.onset > 0.015 || a.energy > 0.03)) {
         uniforms.stepSize.value = Math.min(1, dt * 52);
         gl.setRenderTarget(back);
         gl.render(sim, camera);

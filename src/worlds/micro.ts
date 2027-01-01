@@ -155,7 +155,7 @@ export function micro(): World {
             size *
             b.r *
             clamp(0.1 + b.age * 1.6) *
-            (1 + 0.05 * sin(t * 1.4 + b.phase) + 0.1 * a.bass);
+            (1 + 0.05 * sin(t * 1.4 + b.phase) + 0.1 * a.bass + 0.16 * a.kick);
         for (let j = 0; j < i; j++) {
           const other = cells[j],
             l = hypot(x - w * other.x, y - h * other.y) / size;

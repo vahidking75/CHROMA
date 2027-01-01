@@ -60,7 +60,7 @@ for (const kind of [firefox, chromium, webkit]) {
     await click("Lagoon");
     await click("Close");
     await click("Visualizers");
-    assert.equal(await page.locator(".grid img").count(), 8);
+    assert.equal(await page.locator(".grid img").count(), 9);
     await click("Close");
     await click("Discover");
     await click("Fullscreen");

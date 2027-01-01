@@ -69,7 +69,7 @@ export function dance(): World {
         const z = (i ? 0.72 : 1) * Math.min(h / 760, w / 890);
         const u = phase + i * 1.89 + (c.seed % 13) * 0.17,
           step = u * 0.52 + i * 2 + 0.5 * sin(t * 0.31 + a.progress * 3);
-        const beat = a.beat * 13;
+        const beat = a.beat * 13 + a.kick * 18;
         const jump = Math.max(0, sin(step * 2.18)) ** 4 * 24 + spin * 61;
         const hip: Pt = [
           30 * sin(u * 0.72) + 19 * sin(u * 0.36),

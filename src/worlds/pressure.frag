@@ -14,6 +14,7 @@ void main(){
  +texture2D(field,uv+vec2(0.,d.y)).x+texture2D(field,uv-vec2(0.,d.y)).x;
  float impulse=0.;
  for(int i=0;i<8;i++){
+  if(touch[i].w==0.)break;
   vec2 delta=(vUv-touch[i].xy)*vec2(res.x/res.y,1.);
   impulse+=touch[i].w*exp(-dot(delta,delta)*1450.-touch[i].z*6.)*.016;
  }

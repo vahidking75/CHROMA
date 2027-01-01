@@ -1,4 +1,5 @@
 import { assetURL } from "./assets";
+import { persian } from "./worlds/choreography";
 import { Gallery, Journeys, thumb } from "./Discovery";
 import { families, personalities } from "./genome";
 import type { Tape } from "./journey";
@@ -202,6 +203,7 @@ function Inspector({ studio }: { studio?: Studio }) {
         [
           "sub",
           "bass",
+          "kick",
           "lowMid",
           "mid",
           "upperMid",
@@ -262,7 +264,9 @@ function Inspector({ studio }: { studio?: Studio }) {
       <p>
         {studio?.fps || "—"} FPS · {studio?.canvas.width} ×{" "}
         {studio?.canvas.height} ·{" "}
-        {studio?.gl && (studio.scene < 2 || studio.scene === 6)
+        {studio?.gl &&
+        !studio.softwarePath &&
+        (studio.scene < 2 || studio.scene === 6)
           ? "WebGL2"
           : "Canvas 2D"}
         <br />
@@ -338,7 +342,7 @@ function App() {
     update({
       scene,
       seed,
-      style: Math.floor(r() * 2),
+      style: Math.floor(r() * families[scene].styles.length),
       nature:
         r() < 0.5
           ? families[scene].nature
@@ -397,7 +401,7 @@ function App() {
       ? favorites.filter((f) => f !== i)
       : [...favorites, i];
     fav(next);
-    persist("favorites", next);
+    persist("favorites-v2", next);
   }
   function library(next: Preset[]) {
     save(next);
@@ -497,8 +501,15 @@ function App() {
     get("presets")
       .then((v) => save(v || []))
       .catch(() => {});
-    get("favorites")
-      .then((v) => fav(v || []))
+    get("favorites-v2")
+      .then(async (v) =>
+        fav(
+          v ||
+            ((await get<number[]>("favorites")) || []).map(
+              (i) => (i % 8) + Math.floor(i / 8) * worlds.length,
+            ),
+        ),
+      )
       .catch(() => {});
     music.el.onplay = () => play(true);
     music.el.onpause = () => {
@@ -747,6 +758,23 @@ function App() {
               <Maximize />
             </button>
           </aside>
+          {c.scene === 8 && (
+            <div className="danceBar" role="group" aria-label="Dance style">
+              {families[8].styles.map((style, i) => (
+                <button
+                  key={style}
+                  aria-label={style}
+                  aria-pressed={c.style === i}
+                  onClick={() => update({ style: i })}
+                >
+                  <span>{style}</span>
+                  <span lang="fa" dir="rtl">
+                    {persian[i]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           <footer>
             <div className="selection">
               <div className="collection">

@@ -1232,7 +1232,7 @@ video {
 }
 
 .stage:has(canvas:not([data-ready])) {
-  background: #040406 url(/release-0.1/0.jpg) center/cover no-repeat;
+  background: #040406 url(/release-0.2/0.jpg) center/cover no-repeat;
 }
 .stage canvas:not([data-ready]) {
   opacity: 0;
@@ -1541,5 +1541,186 @@ video {
   }
   .tapeStop {
     top: 58px;
+  }
+}
+.danceBar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #ffffff2c;
+  border-radius: 16px;
+  padding: 4px;
+  background: #0c0816d9;
+  backdrop-filter: blur(12px);
+  width: max-content;
+  margin-bottom: 10px;
+  pointer-events: auto;
+}
+.danceBar button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-radius: 11px;
+  padding: 10px 15px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.danceBar [lang="fa"],
+.variations [lang="fa"] {
+  display: block;
+  font:
+    14px Tahoma,
+    Arial,
+    sans-serif;
+  color: #f0c996;
+}
+.danceBar button[aria-pressed="true"] {
+  background: #ff754b;
+  color: #170b15;
+}
+.danceBar button[aria-pressed="true"] span {
+  color: #170b15;
+}
+.danceBar button:hover {
+  box-shadow: inset 0 0 0 1px #ff9067;
+}
+.variations.dancers {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.variations.dancers button {
+  font-size: 12px;
+  gap: 5px;
+}
+.variations.dancers svg {
+  display: none;
+}
+.gallery .grid {
+  grid-template-columns: repeat(5, 1fr);
+}
+@media (max-width: 970px) {
+  .strip button {
+    width: 5.1vw;
+  }
+}
+@media (max-width: 780px) {
+  .gallery .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .gallery .grid button {
+    font-size: 11px;
+  }
+  .danceBar {
+    width: 100%;
+    justify-content: space-around;
+    gap: 1px;
+  }
+  .danceBar button {
+    flex: 1;
+    padding: 5px 1px;
+    font-size: 11px;
+    flex-direction: column;
+    gap: 1px;
+    white-space: nowrap;
+  }
+  .danceBar [lang="fa"],
+  .variations.dancers [lang="fa"] {
+    font-size: 12px;
+  }
+  .variations.dancers button {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .danceBar {
+    padding: 2px;
+  }
+  .danceBar button {
+    padding: 6px 9px;
+    font-size: 11px;
+    flex-direction: row;
+  }
+  .danceBar [lang="fa"] {
+    display: none;
+  }
+}
+.danceBar {
+  position: absolute;
+  left: 40%;
+  transform: translateX(-50%);
+  top: 22px;
+  z-index: 2;
+}
+@media (max-width: 1410px) {
+  .danceBar {
+    top: 91px;
+    left: var(--edge);
+    transform: none;
+  }
+  .danceBar button {
+    padding: 6px 9px;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@media (max-width: 780px) {
+  .danceBar {
+    top: 71px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - var(--edge) * 2);
+  }
+  .danceBar button {
+    padding: 4px 1px;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .danceBar {
+    top: 64px;
+    left: var(--edge);
+    right: auto;
+    bottom: auto;
+    transform: none;
+    width: auto;
+    flex-direction: column;
+  }
+  .danceBar button {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .danceBar [lang="fa"] {
+    display: none;
+  }
+}
+
+.danceBar ~ .tapeStop {
+  top: 92px;
+  left: var(--edge);
+}
+@media (max-width: 1410px) {
+  .danceBar ~ .tapeStop {
+    top: 159px;
+  }
+}
+@media (max-width: 780px) {
+  .danceBar ~ .tapeStop {
+    top: 140px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .danceBar ~ .tapeStop {
+    top: 60px;
+    left: 112px;
+  }
+}
+@media (max-width: 660px) and (orientation: portrait) {
+  .dock:has(+ .danceBar) {
+    top: max(35%, 254px);
+  }
+  .danceBar ~ .toast {
+    top: 134px;
   }
 }

@@ -71,8 +71,8 @@ try {
       return can.toDataURL("image/jpeg", 0.94).split(",")[1];
     };
   });
-  for (let i = 0; i < 8; i++)
-    for (let j = 0; j < 2; j++) {
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < (i === 8 ? 4 : 2); j++) {
       const values = [];
       for (const [seed, time] of [
         [42, 1.65],

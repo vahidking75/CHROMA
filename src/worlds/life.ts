@@ -228,7 +228,8 @@ export function medusa(f: Frame) {
     small: boolean,
   ) {
     const phase = offset + t * 0.93 + d.g.root;
-    const pulse = sin(phase) + 0.38 * a.bass + d.act[0] * cos(4 * phase);
+    const pulse =
+      sin(phase) + 0.38 * a.bass + 1.34 * a.kick + d.act[0] * cos(4 * phase);
     g.save();
     g.translate(x, y);
     g.rotate(0.13 * sin(phase * 0.43) + d.transformation * 0.24);

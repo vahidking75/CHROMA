@@ -1,3 +1,4 @@
+import { bassEvents, bassPulse } from "./pulse";
 import { arrange, type BandFrame } from "./score";
 import FFT from "fft.js";
 import { clamp, empty } from "./model";
@@ -15,9 +16,10 @@ export function isCurrentReport(value: unknown): value is Report {
   const r = value as Record<string, unknown>;
   return typeof r.fps === "number" && Number.isFinite(r.fps) && r.fps > 0 &&
     typeof r.hop === "number" && Number.isFinite(r.hop) && r.hop > 0 &&
-    ["wave", "grid", "windows", "cues", "phrases", "blocks", "voice", "beats",
+    ["wave", "grid", "windows", "cues", "phrases", "blocks", "voice", "beats", "hits",
       "energy", "onsets", "pitch", "tone", "texture", "bass"].every(k => Array.isArray(r[k]));
 }
+
 export function analyze(samples: Float32Array, rate: number) {
   const N = 2048,
     step = 512,
@@ -193,6 +195,7 @@ export function analyze(samples: Float32Array, rate: number) {
     fps,
     wave,
     ...score,
+    hits: bassEvents(samples, rate),
     range: Math.round(
       20 * Math.log10((level(0.95) + 0.00001) / (level(0.1) + 0.00001)),
     ),
@@ -271,6 +274,7 @@ export function interpret(
     : 0;
   return {
     ...a,
+    kick: r ? bassPulse(r.hits, time, tempo || r.bpm) : 0,
     lowMid: live[4] ?? 0,
     upperMid: live[5] ?? 0,
     down: tick?.down ? Math.exp(-7 * phase) * (cue?.downConfidence ?? 0) : 0,

@@ -94,6 +94,16 @@ export const families = [
     gesture: "splice",
     events: ["Chemotaxis", "Fission", "Crystallization", "Colony fusion"],
   },
+  {
+    name: "Persian Dance",
+    styles: ["Bandari", "Baba Karam", "Arab Gulf", "Azeri"],
+    nature: 4,
+    gravity: 1,
+    vocal: 0.4,
+    rhythm: 1,
+    gesture: "invite",
+    events: ["Footwork", "Flourish", "Duet", "Festival"],
+  },
 ];
 const traits = [
   // pace, diffusion, lighting, density, curiosity, evolution

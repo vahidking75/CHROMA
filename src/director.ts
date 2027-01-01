@@ -28,6 +28,9 @@ export class Director {
   id = "";
   report?: Report;
   steps: number[] = [];
+  // Sample the score once at each eight-count boundary. The graph can
+  // then favour big gestures on a rise without changing its mind mid-step.
+  accents = new Map<number, number>();
   // Interpolate a continuous count across uncertain tempo regions. Rejoining
   // the grid at an integer beat lets characters land without a pose jump.
   private count(r: Report, time: number) {
@@ -71,6 +74,26 @@ export class Director {
             }
             return step;
           }) ?? [];
+        this.accents.clear();
+        if (r?.grid.length) {
+          let last = -Infinity;
+          for (const cue of r.cues) {
+            const phrase = Math.floor(this.count(r, cue.start) / 8);
+            if (phrase === last) continue;
+            last = phrase;
+            const hint =
+              cue.quiet || cue.power < 0.2
+                ? 5
+                : cue.power > 0.73
+                  ? 3
+                  : cue.vocal > 0.3
+                    ? 4
+                    : cue.bright > 0.42
+                      ? 1
+                      : 2;
+            this.accents.set(phrase, hint);
+          }
+        }
       }
       this.id = id;
       this.report = r;
@@ -91,8 +114,14 @@ export class Director {
     const b = r?.blocks[part],
       prev = r?.blocks[part - 1] ?? b,
       up = r?.blocks[part + 1];
-    const f = smooth((time - (q?.start ?? 0)) / 0.51);
-    const distance = q ? q.distance + (time - q.start) * q.flow : time * 0.73;
+    const span = r ? r.hop / r.fps : 0.51,
+      local = time - (q?.start ?? 0);
+    const f = smooth(local / span);
+    const blend = (v = 0, w = v) => v + (w - v) * f;
+    const distance = q
+      ? q.distance +
+        local * (q.flow + (0.5 * (q.endFlow - q.flow) * local) / span)
+      : time * 0.73;
     const journey =
       (c.auto ? 0.28 * time + 0.72 * distance : time * c.speed) *
       g.pace *
@@ -101,13 +130,18 @@ export class Director {
     const envelope = b
       ? clamp((time - b.start) / Math.max(0.1, b.end - b.start))
       : 0;
-    const anticipate = up
+    const prepare = up
       ? smooth(1 - (up.start - time) / 2.6) *
         clamp(0.25 + Math.abs(up.power - b!.power) * 2)
       : 0;
     const arrival = b
       ? smooth((time - b.start) / Math.min(2.8, (b.end - b.start) * 0.4))
       : 1;
+    const carry =
+      prev && b && part
+        ? (1 - arrival) * clamp(0.25 + Math.abs(b.power - prev.power) * 2)
+        : 0;
+    const anticipate = prepare + carry;
     const current = region(c, b?.motif ?? 0, part),
       before = region(c, prev?.motif ?? 0, Math.max(0, part - 1));
     const mix = (key: keyof typeof current) =>
@@ -117,7 +151,7 @@ export class Director {
       voice * c.vocal * g.vocal * 1.7 + a.intimacy * 0.29,
     );
     const drive = clamp(
-      (q?.power ?? a.energy) * 0.48 +
+      blend(q?.power ?? a.energy, next?.power) * 0.48 +
         a.movement * g.rhythm * 0.58 +
         a.down * 0.3,
     );
@@ -163,15 +197,16 @@ export class Director {
       (next?.contour ?? 0) * (next?.pitchConfidence ?? 0) * f;
     const climate = clamp(
       0.4 * a.character +
-        0.32 * (q?.rhythmDensity ?? 0) +
-        0.28 * (q?.bright ?? 0),
+        0.32 * blend(q?.rhythmDensity, next?.rhythmDensity) +
+        0.28 * blend(q?.bright, next?.bright),
     );
     const season = (mix("variation") - 0.5) * 1.35 + climate - 0.43;
     const canopy = clamp(
       0.46 + season * 0.69 + 0.19 * closeness + 0.18 * anticipate,
     );
     const release = clamp(
-      (q?.resolution ?? 0) * 1.65 + (0.24 + a.calm * 0.2) * a.resolution,
+      blend(q?.resolution, next?.resolution) * 1.65 +
+        (0.24 + a.calm * 0.2) * a.resolution,
     );
     const intro = smooth(time / 4),
       finish = b && stage === "Resolution" ? smooth(envelope) : 0;
@@ -199,9 +234,14 @@ export class Director {
     const light =
       g.light *
       (1 + 0.1 * release) *
-      (still
-        ? 0.61 + 0.07 * Math.cos(motion * 0.48)
-        : 0.86 + 0.18 * bloom + 0.11 * surprise);
+      blend(
+        q?.quiet
+          ? 0.61 + 0.07 * Math.cos(motion * 0.48)
+          : 0.86 + 0.18 * bloom + 0.11 * surprise,
+        next?.quiet
+          ? 0.61 + 0.07 * Math.cos(motion * 0.48)
+          : 0.86 + 0.18 * bloom + 0.11 * surprise,
+      );
     const steps =
       r?.grid.length && c.auto
         ? this.count(r, time) * (c.safe ? 0.5 : 1) * (c.reduced ? 0.16 : 1)
@@ -209,6 +249,7 @@ export class Director {
     return {
       g,
       steps,
+      accents: c.auto && !c.safe && !c.reduced ? this.accents : undefined,
       act,
       canopy,
       journey,

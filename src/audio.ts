@@ -63,7 +63,7 @@ export class Music {
     this.worker?.terminate();
     this.a = { ...empty };
     if (!file) {
-      const response = await fetch(assetURL("release-0.1/demo.json"));
+      const response = await fetch(assetURL("release-0.2/demo.json"));
       if (!response.ok) throw new Error("Demo analysis unavailable");
       const r: unknown = await response.json();
       if (!isCurrentReport(r)) throw new Error("Incompatible demo analysis");
@@ -72,7 +72,7 @@ export class Music {
     }
     const buffer = await file.arrayBuffer();
     const id = crypto.subtle
-      ? "fft-v5:" +
+      ? "fft-v6:" +
         Array.from(
           new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
         ).join("-")
@@ -117,7 +117,7 @@ export class Music {
         .catch(() => {});
     return (this.report = report);
   }
-  read(c: Config, dt: number) {
+  read(c: Config, dt: number, time = this.el.currentTime) {
     if (!this.analyser || this.el.paused) return this.a;
     const s = this.spectrum,
       bin = this.context!.sampleRate / 4096;
@@ -141,18 +141,29 @@ export class Music {
     ];
     const a = interpret(
       this.report,
-      this.el.currentTime,
+      time,
       this.el.duration,
       bands,
       this.meter ? this.rms : bands[1] * 0.14,
       this.transient,
     );
-    this.transient *= 0.4;
+    this.transient *= Math.exp(-dt * 52);
+    const strength =
+      clamp(c.sensitivity * c.rhythm, 0, 1.45) *
+      (c.reduced ? 0.14 : c.safe ? 0.32 : 1);
+    this.a.kick = this.report
+      ? a.kick * strength
+      : Math.max(
+          this.a.kick * Math.exp(-dt * 10),
+          clamp(a.bass - this.a.bass) * strength,
+        );
+
     a.voice *= c.vocal;
     a.onset *= c.rhythm;
     a.beat *= c.rhythm;
     a.bass = (a.bass * 0.55 + a.sub * 0.25 + a.beat * 0.2) * c.rhythm;
     for (const key of Object.keys(a) as (keyof typeof a)[]) {
+      if (key === "kick") continue;
       if (["character", "colorShift", "arc"].includes(key)) {
         this.a[key] +=
           ((c.auto ? a[key] : 0) - this.a[key]) * (1 - Math.exp(-dt / 2.4));

@@ -1,4 +1,32 @@
-# CHROMA 0.1 qualification
+# CHROMA 0.2 qualification
+
+## Timing and frame pacing
+
+The build and all 11 unit tests passed. The synthetic bass test includes a 187 ms interval off the main pulse. All five attacks were found within 15 ms of their starts. Silence and a 4.2 kHz tone produced no bass hits. At equal peak gain the 150 BPM test advanced over 25% farther than the 90 BPM test. Additional checks cover a quantized playhead, a stalled reading, pause and seek, pose continuity across phrase boundaries and pose recovery after seeking.
+
+Chromium ran headlessly at 960 × 600 with software WebGL, Adaptive quality and the bundled demo. The table compares 0.1 and 0.2 using the same scene order. Each measurement starts after 1.8 seconds of settling and covers ten seconds of playback. A hook timestamps the start of each stage draw. These numbers measure render cadence. Physical display latency, Bluetooth latency and frame rates on phones remain unmeasured.
+
+| Scene | 0.1 fps | 0.2 fps | 0.1 → 0.2 p95 gap (ms) | Gaps over 60 ms in 0.2 |
+| --- | ---: | ---: | ---: | ---: |
+| Solar Silk | 9 | 56 | 176.4 → 24.5 | 0 |
+| The Singing Biosphere | 29 | 45 | 45.9 → 32.6 | 3 |
+| Cosmic Anatomy | 28 | 42 | 47.6 → 34.6 | 2 |
+| Microscopic Universe | 40 | 56 | 33.2 → 25.1 | 2 |
+| Persian Dance, Bandari | — | 59 | 19.6 | 0 |
+
+Adaptive quality trades detail and pixel count for cadence. In the first comparison the Solar Silk render width changed from 432 to 638 pixels with a software-specific flow sampler. A separate 6.9-second pass measured 60 fps for Infinite Dream Realms, 53 for Impossible Geometry, 59 for The Infinite Painter, 57 for Psychedelic Carnival and 56 for Persian Dance after optimizing the backdrop. Throughput varies with concurrent load, style, shader compilation and recording.
+
+A final run with `SWITCH=yes node tests/pacing.mjs 0 8 1 6` measured 55, 59, 58 and 57 fps respectively. No measured interval exceeded 60 ms. The dance pass included live switches to Baba Karam, Arab Gulf, Azeri and back to Bandari. Its p95 gap was 19.3 ms.
+
+## Playback and visual checks
+
+- [Four dance frames](qualification/dances.jpg) show Bandari, Baba Karam, Arab Gulf and Azeri in reading order. The 16.55-second reference film uses 993 fixed time steps, the demo's analysis, offline Web Audio and the studio renderer at 1280 × 800. Audio and video have equal duration. A separate live capture at 1152 × 720 showed some gaps exceeding 100 ms during switching and encoding. Live export is still hardware dependent.
+- All 20 styles produced different frames when either the song position or seed changed. Restoring both reproduced the original frame in the controlled comparison. This covers freshly initialized scenes and excludes accumulated paint and live input history.
+- Chromium passed local import, playback, all nine families, gallery, presets, composition, recording, download and journey replay. The dance test exercised four styles, tapping, favorite recall and gallery selection at widths from 320 to 1440 pixels. Chromium and WebKit passed the mobile profile smoke tests.
+- Beat inference still has octave and meter ambiguities. Bass detection responds to low-frequency energy changes and can miss a legato note or trigger on another low instrument. The dances were visually checked as stylized interpretations. The timing tests do not evaluate cultural fidelity.
+- The extended listening and 15-minute endurance results below belong to the previous release.
+
+# Earlier CHROMA 0.1 qualification
 
 The build runs locally. Playback, scene switching, saved recipes, journey replay and video capture were exercised in a browser. The performance target on physical phones and the interpretation of sung vocals remain open.
 
@@ -56,12 +84,16 @@ The original counter caught both full-canvas background fills per frame in this 
 
 ## Reproduce checks
 
-Run `npm ci`, `npm test` and `npm run build`. Seven tests cover silence, pulses, pitch, tempo changes, seeded variation, event history, contact chains and tape timing. Vite reports a large bundle warning and ignored React directives from Lucide.
+Run `npm ci`, `npm test` and `npm run build`. Eleven tests cover bass onset timing, playhead interpolation, travel rate, choreography, silence, pulses, pitch, tempo changes, seeded variation, event history, contact chains and tape timing. Vite reports a large bundle warning and ignored React directives from Lucide.
 
 Start Vite on port 3000. Set `CHROME` to your Chromium executable if necessary. Playwright browser binaries and compatible audio libraries are required for the other engines. Outputs are written under `.test-results/`.
 
 | Command | Purpose |
 | --- | --- |
+| `node tests/dancers.mjs` | Exercise all four dances with touch, resizing, favorites and gallery controls. |
+| `node tests/pacing.mjs 0 2 3 7 8` | Collect ten-second playback measurements by family. Set `SWITCH=yes` to change dance styles during scene 8. |
+| `node tests/dance-reel.mjs` | Capture four dance styles in real time using the browser recorder. |
+| `node tests/dance-film.mjs` | Render the dance sequence at 60 fps against the original demo. Requires the development server and FFmpeg. |
 | `npm run test:browser` | Player, gallery, import, presets, export and layout. Set `AUDIO` to an authorized local file for import. |
 | `npm run test:mobile` | Desktop Firefox and mobile browser profiles. Use `ENGINE` to select one. |
 | `node tests/journeys.mjs` | Capture, reload, replay and remove an interaction tape. |

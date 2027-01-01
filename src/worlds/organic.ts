@@ -1,5 +1,5 @@
 import { medusa, flight, pollinate } from "./life";
-import { random, type World, type Frame, clamp } from "../model";
+import { random, type World, clamp } from "../model";
 const { sin, cos, PI } = Math;
 const tau = PI * 2;
 type C = CanvasRenderingContext2D;
@@ -154,7 +154,7 @@ export function forest(): World {
           0.12 * sin(d.motion * 0.42 + index) * d.bloom;
         g.scale(l, l);
         const color = p[index % 5],
-          bulb = 1 + a.bass * 0.09;
+          bulb = 1 + a.bass * 0.06 + 0.13 * a.kick;
         g.beginPath();
         g.moveTo(-0.08, 0);
         g.bezierCurveTo(0.06, -0.36, -0.14, -0.6, -0.03, -1);
@@ -343,6 +343,7 @@ export function organism(): World {
           (0.98 +
             0.6 * rand() +
             a.energy * 0.28 +
+            a.kick * 0.19 +
             0.58 * dir.act[2] * sin(i * 2.4 + t));
         const shade = p[i % 5];
         for (let j = 0; j < 6 * budget; j++) {
@@ -384,7 +385,11 @@ export function organism(): World {
         const lines = Math.round((44 + 34 * c.density) * budget);
         for (let j = 0; j < lines; j++) {
           const f = j / lines,
-            rad = R * (1 - 0.31 * k) * (0.78 + f * 0.31) * (1 + 0.1 * a.bass);
+            rad =
+              R *
+              (1 - 0.31 * k) *
+              (0.78 + f * 0.31) *
+              (1 + 0.1 * a.bass + 0.18 * a.kick);
           g.strokeStyle =
             p[(k + Math.floor(2 * f)) % 5] + (j % 10 ? "29" : "80");
           g.lineWidth = 0.8;
@@ -418,47 +423,4 @@ export function organism(): World {
       }
     },
   };
-}
-export function silkFallback({
-  ctx: g,
-  w,
-  h,
-  p,
-  c,
-  a,
-  t,
-  touches,
-  budget,
-}: Frame) {
-  const r = random(c.seed);
-  g.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 340 * budget; i++) {
-    const j = i % 4,
-      f = r() - 0.5;
-    g.strokeStyle = p[j + Math.floor(r() * 2)] + "24";
-    g.lineWidth = r() * 1.4;
-    g.beginPath();
-    for (let x = 0; x <= w + 6; x += 6) {
-      const u = x / w,
-        y =
-          h *
-          (0.42 +
-            0.135 * sin(7 * u + t * 0.28 + f * 2) +
-            0.18 * f +
-            0.08 * cos(u * 12 + j + t * 0.74) +
-            0.064 * sin(t + u * 6 + j) * (a.bass + 1));
-      const d = touches.reduce(
-        (s, m) =>
-          s +
-          h *
-            0.24 *
-            Math.exp(-Math.abs(m.x - u) * 12 - (t - m.t)) *
-            m.force *
-            (m.y - 0.5),
-        0,
-      );
-      g.lineTo(x, y + d);
-    }
-    g.stroke();
-  }
 }

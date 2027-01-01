@@ -45,7 +45,9 @@ export function painting(): World {
             y0 + (0.08 + 0.13 * sin(theta * 5 + side) + 0.14 * m()) * h;
         const pigment = index % 5 === 0 ? p[0] : index % 3 === 0 ? p[4] : p[3];
         const width =
-          R * (at ? 0.071 : 0.041 + m() * 0.19) * (1 + 0.26 * a.energy);
+          R *
+          (at ? 0.071 : 0.041 + m() * 0.19) *
+          (1 + 0.26 * a.energy + 0.22 * a.kick);
         ink.save();
         ink.translate(X, Y);
         if (etch) {

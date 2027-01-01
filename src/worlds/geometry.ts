@@ -1,3 +1,4 @@
+import { MeshStage } from "./mesh";
 import * as T from "three";
 import { clamp, random, type World } from "../model";
 import { disposeScene } from "./gpu";
@@ -6,7 +7,7 @@ const { sin, cos, PI } = Math,
 // A ruled strip swept along a self-intersecting knot. Instances are solid
 // folded leaves with independent hinges, so a local tear can travel the braid.
 export function geometry(gl?: T.WebGLRenderer): World {
-  if (!gl) return paperProjection();
+  const cpu = gl ? null : new MeshStage();
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(46, 1, 0.1, 45);
   scene.background = new T.Color(0x090c12);
@@ -76,7 +77,7 @@ export function geometry(gl?: T.WebGLRenderer): World {
       const aspect = w / h,
         loom = c.style === 1;
       camera.aspect = aspect;
-      camera.position.z = 9 / Math.min(1, aspect);
+      camera.position.z = 10.4 / Math.min(1, aspect);
       camera.far = 50;
       camera.updateProjectionMatrix();
       const drag = d.encounters.at(-1),
@@ -99,7 +100,8 @@ export function geometry(gl?: T.WebGLRenderer): World {
         0,
       );
       group.scale.setScalar(
-        (loom ? 0.93 : 1) * (0.96 + 0.06 * a.bass + 0.085 * d.anticipate),
+        (loom ? 0.93 : 1) *
+          (0.96 + 0.06 * a.bass + 0.135 * a.kick + 0.085 * d.anticipate),
       );
       const count = Math.round(
         (loom ? 174 : 113) *
@@ -206,31 +208,66 @@ export function geometry(gl?: T.WebGLRenderer): World {
       center.color.copy(gold);
       center.intensity = 5 + d.bloom * 9 + d.act[1] * 25;
       porcelain.metalness = 0.36 + 0.56 * d.act[1];
+      if (!gl && cpu) {
+        // Reuse the same instanced matrices for the depth-buffered path.
+        ctx.fillStyle = "#090c12";
+        ctx.fillRect(0, 0, w, h);
+        const points = sky.getAttribute("position");
+        ctx.fillStyle = "#ffdcba67";
+        for (let k = 0; k < 750; k++)
+          ctx.fillRect(
+            (points.getX(k) / 28 + 0.5) * w,
+            (points.getY(k) / 28 + 0.5) * h,
+            1,
+            1,
+          );
+        camera.updateMatrixWorld();
+        group.updateMatrixWorld();
+        const view = new T.Matrix4().multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        );
+        view.multiply(group.matrixWorld);
+        cpu.begin(w, h, 1, 0, 0, budget);
+        const proj = new T.Matrix4(),
+          pt = new T.Vector3(),
+          tint = new T.Color();
+        for (const mesh of [sheets, trim, knot]) {
+          const geo = mesh.geometry,
+            pos = geo.getAttribute("position"),
+            indices = geo.index?.array;
+          const instanced = mesh instanceof T.InstancedMesh;
+          for (let i = 0; i < (instanced ? mesh.count : 1); i++) {
+            if (instanced) {
+              mesh.getMatrixAt(i, m);
+              mesh.getColorAt(i, tint);
+            } else {
+              m.copy(mesh.matrix);
+              tint.copy(ink);
+            }
+            const col = tint.getHex();
+            proj.multiplyMatrices(view, m);
+            const faceCount = indices ? indices.length : pos.count;
+            // BoxGeometry is indexed. The center jewel uses separate vertices.
+            for (let j = 0; j < faceCount; j += 3) {
+              for (let k = 0; k < 3; k++) {
+                const idx = indices ? indices[j + k] : j + k;
+                pt.fromBufferAttribute(pos, idx).applyMatrix4(proj);
+                cpu.rings[k * 3] = (0.5 + pt.x * 0.5) * w;
+                cpu.rings[k * 3 + 1] = (0.5 - pt.y * 0.5) * h;
+                cpu.rings[k * 3 + 2] = (1 - pt.z) * h * 19;
+              }
+              cpu.triangle(0, 6, 3, col);
+            }
+          }
+        }
+        cpu.finish(ctx);
+        return;
+      }
+      if (!gl) return;
       gl.render(scene, camera);
       ctx.drawImage(gl.domElement, 0, 0, w, h);
     },
     dispose: () => disposeScene(scene),
-  };
-}
-function paperProjection(): World {
-  return {
-    draw({ ctx: g, w, h, p, t, c, d, a }) {
-      const l = Math.min(w, h) * 0.29;
-      g.translate(w * 0.5, h * 0.43);
-      g.rotate(t * 0.14);
-      for (let i = 0; i < 190; i++) {
-        const u = (i * tau) / 190,
-          r = l * (1 + 0.21 * cos(3 * u + d.motion * 0.19) + a.bass * 0.09);
-        const v = u * (c.style ? 2 : 1);
-        g.save();
-        g.translate(r * cos(v), r * sin(v));
-        g.rotate(v + sin(3 * u + t * 0.3) + d.transformation + d.surprise);
-        g.strokeStyle = p[1];
-        g.fillStyle = p[Math.floor(i / 38)];
-        g.fillRect(-l * 0.37, 0, l * 0.74, l * 0.08);
-        g.strokeRect(-l * 0.37, 0, l * 0.74, l * 0.08);
-        g.restore();
-      }
-    },
   };
 }

@@ -29,11 +29,12 @@ void main(){
  vec2 uv=vUv;
  vec2 q=uv-vec2(.5,.545);
  q.x*=min(1.85,aspect);
+ q*=1.-.068*profile.w;
  vec2 P=q;
  float ripple=texture2D(field,uv).x*shape.z;
  q+=vec2(.13,.24)*ripple;
  for(int j=0;j<8;j++){
-  vec4 m=touch[j];vec2 d=(uv-m.xy)*vec2(aspect,1.);
+  vec4 m=touch[j]; if(m.w==0.)break; vec2 d=(uv-m.xy)*vec2(aspect,1.);
   float l=length(d);
   float w=exp(-l*6.-m.z*1.4)*m.w*(.73+.32*sin(mode.y*.96+float(j)));
   q+=w*((rot(2.3+sin(m.z*3.))*d-d)*.9+d*sin(l*42.-m.z*9.)*.55);
@@ -91,7 +92,7 @@ void main(){
   float j=float(i);
   float x=q.x+.18*j;
   float u=t*(.38+j*.04)+s+j*2.14;
-  float width=.14+.048*sin(x*5.3+u)+.026*cos(8.*x-u)+.03*music.y;
+  float width=.14+.048*sin(x*5.3+u)+.026*cos(8.*x-u)+.03*music.y+.016*profile.w;
   float y=q.y+(.09+.045*music.z)*sin(4.6*x-u+q.y*5.)+.054*(j-1.)+.042*cos(8.*x+u);
   float a=y/width;
   float f=a+.23*sin(a*2.6+x*3.2+.56*cos(u))+n*.48;

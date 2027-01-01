@@ -245,7 +245,8 @@ export function arrange(d: Data) {
   }
   let prev: { tonal: number[]; tension: number } | undefined;
   const cues = [];
-  let distance = 0,
+  let previousSpeed = 0,
+    distance = 0,
     pi = 0;
   for (let i = 0; i < energy.length; i += hop) {
     const end = i + hop,
@@ -289,15 +290,22 @@ export function arrange(d: Data) {
     const vocal =
       phrases[pi]?.start < end / fps ? Math.min(0.78, avg(voice, i, end)) : 0;
     const quiet = power < 0.045;
-    const flow = quiet
-      ? 0.13
-      : 0.34 + power * 0.6 + pulse * 0.48 + bright * 0.29;
+    // Integrate tempo rather than multiplying absolute time by a new
+    // BPM at each boundary. Linear speed ramps give continuous velocity.
+    const tempoRate = clamp((style.bpm || d.bpm || 96) / 112, 0.56, 1.78);
+    const goal = quiet
+      ? 0.12
+      : tempoRate * (0.46 + 0.58 * power + 0.37 * pulse + 0.22 * bright);
+    const flow = previousSpeed || goal;
+    const endFlow = flow + (goal - flow) * 0.77;
+    previousSpeed = endFlow;
     cues.push({
       start: i / fps,
       pitchConfidence,
       rhythmDensity: style.density,
       distance,
       flow,
+      endFlow,
       tonal,
       bands,
       contour,
@@ -322,7 +330,7 @@ export function arrange(d: Data) {
       downConfidence: style.downConfidence,
     });
     prev = { tonal, tension };
-    distance += (flow * hop) / fps;
+    distance += (0.5 * (flow + endFlow) * hop) / fps;
   }
   type Block = {
     start: number;
