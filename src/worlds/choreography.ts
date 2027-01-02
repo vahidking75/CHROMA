@@ -52,13 +52,37 @@ export function choreograph(f: Frame, lane: number) {
   const blend = ease(local / 1.3);
   const val = (k: number) =>
     nodes[old][k] * (1 - blend) + nodes[now][k] * blend;
+  const { windY, windX, sustain } = d.response;
   const gesture = d.encounters.findLast(
-    (e) => Math.abs(e.x - (0.5 + lane * 0.31)) < 0.24,
+    (e) =>
+      e.kind !== "swipe" &&
+      Math.round(clamp((e.x - 0.5) / 0.3, -1, 1)) === lane,
   );
+  const solo = d.response.last;
+  const answer =
+    solo && solo.kind !== "circle"
+      ? ease((solo.age - solo.delay) * 4) *
+        Math.exp(-solo.age * 0.8) *
+        solo.echo
+      : 0;
+  // Complete a turn in four musical counts, with the outside dancers
+  // following the lead. A full revolution ends on the regular pose.
+  let spin = 0;
+  if (!c.reduced && !c.safe)
+    for (const ring of d.encounters) {
+      if (ring.kind !== "circle" || ring.age >= ring.period * 4) continue;
+      spin +=
+        ring.direction *
+        2 *
+        PI *
+        ease((ring.age / ring.period - Math.abs(lane) * 0.48) / 3.4);
+    }
   const response = gesture
     ? Math.min(1, gesture.strength) *
-      ease(gesture.age * 5) *
-      Math.exp(-gesture.age * 0.74)
+      (0.26 * ease(gesture.age * 14) * Math.exp(-gesture.age * 4) +
+        ease((gesture.age - gesture.delay) * 9) *
+          Math.exp(-Math.max(0, gesture.age - gesture.delay) * 0.97) *
+          (0.9 + 0.3 * gesture.echo))
     : 0;
   const energy = clamp(
     0.34 + 0.6 * d.drive + 0.24 * d.anticipate + 0.16 * a.beat,
@@ -78,9 +102,10 @@ export function choreograph(f: Frame, lane: number) {
     weight = val(2) * energy;
   const pivot = ease((local - 2) / 3.8);
   const turn =
+    spin +
     nodes[now][4] *
-    (s === 1 ? 0.75 * sin(PI * pivot) : 2 * PI * pivot) *
-    (lane < 0 ? -1 : 1);
+      (s === 1 ? 0.75 * sin(PI * pivot) : 2 * PI * pivot) *
+      (lane < 0 ? -1 : 1);
   // Complete revolutions have the same end pose even when the graph advances.
   const swing = sin(b + 0.14 * sin(slow));
   const travel = 0.225 * val(3) + 0.06 * d.act[0];
@@ -109,6 +134,7 @@ export function choreograph(f: Frame, lane: number) {
         : 0.096 * sin(b - 0.4);
   const yaw =
     turn +
+    windX * 0.52 +
     0.21 * sin(b * 0.5 + slow * 0.26) +
     0.09 * sin(slow) -
     lane * 0.2 +
@@ -176,6 +202,7 @@ export function choreograph(f: Frame, lane: number) {
         front = 0.081 + 0.58 * ease(0.4 + 0.68 * flourish) * (1 - span + 0.18);
         wrist = 0.18 * cos(sub);
     }
+    upper += 0.45 * answer + 0.29 * sustain - 0.44 * windY;
     upper += response * (sign > 0 ? 0.42 : 0.29) + d.act[1] * 0.3;
     return { upper, fore, front, wrist };
   }

@@ -32,7 +32,8 @@ export function silk(): World {
         1.1 * exp(-230 * (a - 0.11) ** 2));
   }
   const stride = 8;
-  let field = new Float32Array(0),
+  let row = new Float32Array(0),
+    field = new Float32Array(0),
     pixels: ImageData;
   const motes = Array.from({ length: 900 }, () => [rng(), rng(), rng() ** 5]);
   return {
@@ -48,6 +49,7 @@ export function silk(): World {
         layer.height = H;
         pixels = ink.createImageData(W, H);
         field = new Float32Array(cols * rows * 4);
+        row = new Float32Array(cols * 4);
       }
       const rgb = p.map((v) =>
         [1, 3, 5].map((k) => parseInt(v.slice(k, k + 2), 16)),
@@ -65,8 +67,21 @@ export function silk(): World {
         aspect = clamp(w / h, 0.66, 1.86);
       const cx = 0.09 + 0.18 * cos(0.63 * phase),
         cy = 0.08 * sin(0.92 * phase);
-      const thickness = 1 / (1 + 0.21 * a.kick + 0.12 * a.energy);
-      const recent = touches.slice(-6);
+      const thickness =
+        1 /
+        (1 +
+          0.21 * a.kick +
+          0.12 * a.energy +
+          0.19 * d.response.echo +
+          0.24 * d.response.sustain);
+      const recent = touches
+        .slice(-5)
+        .map((m) => ({
+          x: m.x,
+          y: m.y,
+          force: m.force * Math.exp(-(t - m.t) * 1.35) * 0.54,
+        }));
+      const { ring, swirl, windX, windY } = d.response;
       const angle = 0.16 + 0.26 * d.transformation + 0.13 * sin(phase * 0.51),
         sx = sin(angle),
         sy = cos(angle);
@@ -80,10 +95,21 @@ export function silk(): World {
             const dx = (u - m.x) * aspect,
               dy = v - m.y,
               L = dx * dx + dy * dy;
-            const force = m.force * exp(-L * 28 - (t - m.t) * 1.35) * 0.54;
+            const force = m.force / (1 + L * 38 + L * L * 2400);
             x -= dy * force;
             y += dx * force;
           }
+          if (ring) {
+            const vx = (u - ring.x) * aspect,
+              vy = v - ring.y;
+            const phase = swirl * 3.5 * exp(-(vx * vx + vy * vy) * 8);
+            const sn = sin(phase),
+              cs = cos(phase) - 1;
+            x += vx * cs - vy * sn;
+            y += vy * cs + vx * sn;
+          }
+          x -= 0.055 * windX;
+          y -= 0.035 * windY;
           const dx = x - cx,
             dy = y - cy;
           const twist =
@@ -141,7 +167,7 @@ export function silk(): World {
         }
       const out = pixels.data;
       const gain = c.intensity * (0.82 + 0.17 * d.bloom);
-      const row = new Float32Array(cols * 4);
+
       for (let j = 0; j < H; j++) {
         const off = (j >> 3) * cols * 4,
           f = (j & 7) / 8;

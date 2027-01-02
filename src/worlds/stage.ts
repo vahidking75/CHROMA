@@ -57,7 +57,7 @@ export function dance(): World {
       }
       g.restore();
       for (const i of [-1, 1, 0]) {
-        const spacing = 0.78 + 0.35 * d.canopy;
+        const spacing = 0.78 - 0.18 * d.response.sustain + 0.35 * d.canopy;
         const x =
           0.5 * w +
           (i * spacing + 0.16 * d.act[1] * sin(phase * 0.62 + i * 1.45)) *
@@ -70,7 +70,10 @@ export function dance(): World {
         const u = phase + i * 1.89 + (c.seed % 13) * 0.17,
           step = u * 0.52 + i * 2 + 0.5 * sin(t * 0.31 + a.progress * 3);
         const beat = a.beat * 13 + a.kick * 18;
-        const jump = Math.max(0, sin(step * 2.18)) ** 4 * 24 + spin * 61;
+        const jump =
+          d.response.echo * 35 +
+          Math.max(0, sin(step * 2.18)) ** 4 * 24 +
+          spin * 61;
         const hip: Pt = [
           30 * sin(u * 0.72) + 19 * sin(u * 0.36),
           -159 + 16 * cos(u * 2) + beat - jump,

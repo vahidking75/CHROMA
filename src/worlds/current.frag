@@ -1,7 +1,7 @@
 precision highp float;
 uniform vec2 res;
 uniform sampler2D field;
-uniform vec4 motion, music, shape, profile, direction, mode;
+uniform vec4 spin,motion, music, shape, profile, direction, mode;
 uniform vec3 colors[5];
 uniform vec4 touch[8];
 varying vec2 vUv;
@@ -29,7 +29,11 @@ void main(){
  vec2 uv=vUv;
  vec2 q=uv-vec2(.5,.545);
  q.x*=min(1.85,aspect);
- q*=1.-.068*profile.w;
+ q*=1.-.068*profile.w-.05*spin.w;
+ if(abs(spin.z)>.001){
+  vec2 d=(uv-spin.xy)*vec2(aspect,1.);
+  q+=rot(-3.5*spin.z*exp(-8.*dot(d,d)))*d-d;
+ }
  vec2 P=q;
  float ripple=texture2D(field,uv).x*shape.z;
  q+=vec2(.13,.24)*ripple;

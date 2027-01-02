@@ -1,6 +1,7 @@
 import { clamp, random, type Frame } from "../model";
 const { sin, cos, PI } = Math;
 type Pen = CanvasRenderingContext2D;
+const masks = new Map<string, Path2D>();
 function shape(
   g: Pen,
   data: string,
@@ -8,7 +9,11 @@ function shape(
   outline = "#ffdb93",
   width = 1,
 ) {
-  const path = new Path2D(data);
+  let path = masks.get(data);
+  if (!path) {
+    path = new Path2D(data);
+    if (masks.size < 90) masks.set(data, path);
+  }
   g.fillStyle = fill;
   g.fill(path);
   g.strokeStyle = outline;
@@ -136,7 +141,10 @@ export function proscenium(f: Frame, u: number) {
   }
   const X = x * (1 - k) + ((((target?.x ?? 0.5) - 0.5) * w) / size) * 720 * k,
     Y = y * (1 - k) + ((((target?.y ?? 0.43) - 0.43) * h) / size) * 720 * k;
-  g.translate(X, Y);
+  g.translate(
+    X + 188 * d.response.swirl * cos(t * 2.7),
+    Y + 114 * d.response.swirl * sin(t * 2.7) - 83 * d.response.echo,
+  );
   g.rotate(u * 0.23);
   for (let j = 0; j < 15; j++) {
     g.rotate((PI * 2) / 15);
@@ -158,7 +166,14 @@ export function clockwork(f: Frame, u: number) {
   for (let j = 0; j < 7; j++) {
     const x = (j - 3) * 100,
       y = 94 + 36 * sin(j + t * 0.16);
-    gear(g, x, y, 54 + 13 * cos(j), t * (j % 2 ? 0.42 : -0.42), "#b98050");
+    gear(
+      g,
+      x,
+      y,
+      54 + 13 * cos(j),
+      (t + 4 * d.response.swirl) * (j % 2 ? 0.42 : -0.42),
+      "#b98050",
+    );
     g.fillStyle = "#2a1e31";
     g.fillRect(x - 4, y, 8, 330);
   }
@@ -181,7 +196,11 @@ export function clockwork(f: Frame, u: number) {
       wing = sin(step * 1.8) * 0.62 + d.bloom * 0.65;
     const col = p[(i + 1 + (c.seed % 3)) % 5];
     g.save();
-    g.translate(x, y - 115 * d.act[2]);
+    g.translate(
+      x + 62 * d.response.windX,
+      y - 115 * d.act[2] - 84 * d.response.sustain - 52 * d.response.echo,
+    );
+    g.rotate(0.7 * d.response.swirl * sin(i + u));
     const height = (i ? 0.81 : 1) * (0.86 + 0.22 * d.scale);
     g.scale((i === 1 ? -1 : 1) * height, height);
     for (const s of [-1, 1]) {

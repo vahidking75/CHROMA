@@ -1,3 +1,4 @@
+import { strikes, track } from "./listen";
 import { bassEvents, bassPulse, rhythmPhase } from "./pulse";
 import { arrange, type BandFrame } from "./score";
 import FFT from "fft.js";
@@ -14,10 +15,34 @@ export type Report = ReturnType<typeof analyze>;
 export function isCurrentReport(value: unknown): value is Report {
   if (!value || typeof value !== "object") return false;
   const r = value as Record<string, unknown>;
-  return typeof r.fps === "number" && Number.isFinite(r.fps) && r.fps > 0 &&
-    typeof r.hop === "number" && Number.isFinite(r.hop) && r.hop > 0 &&
-    ["wave", "grid", "windows", "cues", "phrases", "blocks", "voice", "beats", "hits",
-      "energy", "onsets", "pitch", "tone", "texture", "bass"].every(k => Array.isArray(r[k]));
+  return (
+    typeof r.signature === "number" &&
+    typeof r.fps === "number" &&
+    Number.isFinite(r.fps) &&
+    r.fps > 0 &&
+    typeof r.hop === "number" &&
+    Number.isFinite(r.hop) &&
+    r.hop > 0 &&
+    [
+      "wave",
+      "grid",
+      "windows",
+      "cues",
+      "phrases",
+      "blocks",
+      "voice",
+      "beats",
+      "hits",
+      "strikes",
+      "meters",
+      "energy",
+      "onsets",
+      "pitch",
+      "tone",
+      "texture",
+      "bass",
+    ].every((k) => Array.isArray(r[k]))
+  );
 }
 
 export function analyze(samples: Float32Array, rate: number) {
@@ -160,6 +185,34 @@ export function analyze(samples: Float32Array, rate: number) {
     const period =
       lag + (0.5 * (left - right)) / (left + right - 2 * corr(lag) || 1);
     bpm = Math.round((60 * fps) / period);
+    // A syncopated ostinato can dominate the short-lag search. If a much
+    // stronger repeating pair also repeats at four beats, prefer that clock
+    // unless it already agrees with a two-, three- or four-beat cycle.
+    let pair = 0,
+      weight = 0;
+    for (let k = Math.round(0.95 * fps); k <= Math.round(1.56 * fps); k++) {
+      const strength =
+        corr(k) +
+        0.55 * Math.max(corr(2 * k - 1), corr(2 * k), corr(2 * k + 1));
+      if (strength > weight) {
+        weight = strength;
+        pair = k;
+      }
+    }
+    const cycles = pair / period;
+    const bias = power
+      ? onsets.reduce((s, n) => s + n, 0) ** 2 / (power * onsets.length)
+      : 0;
+    if (
+      energy.length > fps * 16 &&
+      corr(pair) - bias > 0.27 &&
+      corr(pair) > corr(lag) * 1.27 &&
+      Math.abs(cycles - Math.round(cycles)) > 0.16 &&
+      weight - 1.55 * bias > 0.4
+    ) {
+      bpm = Math.round((120 * fps) / pair);
+      lag = Math.round(pair / 2);
+    }
     let best = 0;
     for (let j = 0; j < lag; j++) {
       let total = 0;
@@ -183,6 +236,14 @@ export function analyze(samples: Float32Array, rate: number) {
     bpm,
     anchor,
   });
+  const hits = bassEvents(samples, rate),
+    snaps = strikes(samples, rate);
+  const meters = track(score.grid, hits, snaps, normalized, fps);
+  let cursor = -1;
+  for (let i = 0; i < score.beats.length; i++) {
+    while (score.grid[cursor + 1]?.time <= i / fps) cursor++;
+    score.beats[i] = cursor;
+  }
   const wave = Array.from({ length: 800 }, (_, i) => {
     const n = Math.floor((i * energy.length) / 800);
     return clamp(
@@ -195,7 +256,14 @@ export function analyze(samples: Float32Array, rate: number) {
     fps,
     wave,
     ...score,
-    hits: bassEvents(samples, rate),
+    hits,
+    strikes: snaps,
+    meters,
+    signature: normalized.reduce(
+      (n, x, i) =>
+        Math.imul(n ^ Math.round(x * 127 + tone[i] * 31), 16777619) >>> 0,
+      2166136261,
+    ),
     range: Math.round(
       20 * Math.log10((level(0.95) + 0.00001) / (level(0.1) + 0.00001)),
     ),
@@ -264,13 +332,17 @@ export function interpret(
   const v0 = r?.voice[Math.floor(pos)] ?? 0;
   const v1 = r?.voice[Math.ceil(pos)] ?? v0;
   const frameVoice = v0 + (v1 - v0) * (pos - Math.floor(pos));
-  const voice = clamp(Math.max(cue?.vocal ?? 0, clamp((frameVoice - 0.10) / 0.9) * 0.85));
+  const voice = clamp(
+    Math.max(cue?.vocal ?? 0, clamp((frameVoice - 0.1) / 0.9) * 0.85),
+  );
   const auto = r ? profile(r) : { character: 0, colorShift: 0 };
   const arc = r
     ? clamp(0.45 * (time / duration || 0) + 0.55 * r.blocks[section].power)
     : 0;
   return {
     ...a,
+    snap: r ? bassPulse(r.strikes, time, 176) : 0,
+    lift: clamp((cue?.contour ?? 0) * (cue?.pitchConfidence ?? 0)),
     kick: r ? bassPulse(r.hits, time, tempo || r.bpm) : 0,
     lowMid: live[4] ?? 0,
     upperMid: live[5] ?? 0,

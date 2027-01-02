@@ -22,6 +22,12 @@ function glow(g: C, x: number, y: number, r: number, color: string) {
   dot(g, x, y, r, l);
 }
 export function forest(): World {
+  // Cache the distant treeline. Only the two foreground trees need
+  // per-branch wind animation. Separate random streams keep plants fixed.
+  const woods = document.createElement("canvas"),
+    wood = woods.getContext("2d")!;
+  let backdrop = "";
+
   return {
     draw(frame) {
       const { ctx: g, w, h, a, c, t, p, touches, budget, d } = frame;
@@ -69,6 +75,8 @@ export function forest(): World {
         dot(g, x, y, rnd() * 1.6, p[1] + "8a");
       }
       function branch(
+        g: C,
+        rnd: () => number,
         x: number,
         y: number,
         l: number,
@@ -91,39 +99,77 @@ export function forest(): World {
         );
         g.stroke();
         if (d > 0) {
-          branch(u, v, l * 0.74, angle + 0.19 + rnd() * 0.55, d - 1, tint);
-          branch(u, v, l * 0.79, angle - 0.23 - rnd() * 0.53, d - 1, tint);
+          branch(
+            g,
+            rnd,
+            u,
+            v,
+            l * 0.74,
+            angle + 0.19 + rnd() * 0.55,
+            d - 1,
+            tint,
+          );
+          branch(
+            g,
+            rnd,
+            u,
+            v,
+            l * 0.79,
+            angle - 0.23 - rnd() * 0.53,
+            d - 1,
+            tint,
+          );
         } else {
           g.save();
           g.translate(u, v);
-          g.rotate(angle + sin(t * 0.6 + y) * (0.31 + a.mid * 0.25));
-          g.fillStyle = p[rnd() < 0.65 ? 0 : 4] + "70";
+          g.rotate(
+            angle + (g === wood ? 0 : sin(t * 0.6 + y) * (0.31 + a.mid * 0.25)),
+          );
+          g.fillStyle =
+            (g === wood ? "#3f9c99" : p[rnd() < 0.65 ? 0 : 4]) + "70";
           g.beginPath();
           g.ellipse(0, -l * 0.25, l * 0.18, l * 0.64, 0, 0, tau);
           g.fill();
           g.restore();
         }
       }
-      for (let i = 0; i < 20; i++) {
-        const x = rnd() * w;
-        branch(
-          x,
-          h * 0.68,
-          h *
-            (0.062 + 0.052 * rnd() + Math.abs(x / w - 0.5) * 0.31) *
-            (1 + 0.54 * spring),
-          sin(i + t * 0.32) * 0.19,
-          4,
-          "#060f23aa",
-        );
+      const key = [w, h, c.palette, c.seed, c.nature].join();
+      if (key !== backdrop) {
+        backdrop = key;
+        woods.width = w;
+        woods.height = h;
+        const rnd = random(c.seed + 726);
+        for (let i = 0; i < 20; i++) {
+          const x = rnd() * w;
+          branch(
+            wood,
+            rnd,
+            x,
+            h * 0.68,
+            h * (0.062 + 0.052 * rnd() + Math.abs(x / w - 0.5) * 0.31) * 1,
+            sin(i) * 0.19,
+            4,
+            "#060f23aa",
+          );
+        }
       }
+      g.drawImage(
+        woods,
+        w * (-0.023 + 0.018 * sin(t * 0.26) + 0.005 * d.response.windX),
+        h * (-0.12 * spring),
+        1.046 * w,
+        h * (1 + 0.17 * spring),
+      );
+      const branches = random(c.seed + 58);
       for (const dir of [-1, 1]) {
         branch(
+          g,
+          branches,
           w * (0.5 + 0.44 * dir),
           h * 0.92,
           h * (0.4 + 0.14 * spring),
-          -dir * 0.09 + sin(t * 0.32) * 0.026,
-          Math.round(5 + Math.min(2, (c.auto ? 1 : c.complexity) * budget)),
+          -dir * 0.09 + sin(t * 0.32) * 0.026 + 0.08 * d.response.windX,
+          Math.round(4 + Math.min(2, (c.auto ? 1 : c.complexity) * budget)),
           "#07041b",
         );
       }
@@ -141,9 +187,14 @@ export function forest(): World {
         index: number,
         flower: boolean,
       ) {
+        if (l < 0.6) return;
         g.save();
         g.translate(x, y);
-        g.rotate(0.18 * sin(t * 0.76 + index) + 0.1 * sin(t + index) * a.voice);
+        g.rotate(
+          0.14 * d.response.windX +
+            0.18 * sin(t * 0.76 + index) +
+            0.1 * sin(t + index) * a.voice,
+        );
         const responding = Math.exp(
           -Math.hypot(x - visitor.x, y - l - visitor.y) / (size * 0.23),
         );
@@ -191,14 +242,14 @@ export function forest(): World {
           g.ellipse(0, 0, 0.59, 0.126, 0, 0, tau);
           g.fillStyle = p[1];
           g.fill();
+          g.beginPath();
           for (let j = -12; j <= 12; j++) {
             g.strokeStyle = color + "ad";
             g.lineWidth = 0.009;
-            g.beginPath();
             g.moveTo(0, 0.094);
             g.lineTo(j * 0.048, -0.028);
-            g.stroke();
           }
+          g.stroke();
           const cap = g.createLinearGradient(0, -0.55, 0, 0.06);
           cap.addColorStop(0, p[1]);
           cap.addColorStop(0.35, color);
@@ -267,19 +318,22 @@ export function forest(): World {
           );
       }
       pollinate(frame);
-      d.encounters.forEach((m) =>
-        plant(
-          m.x * w,
-          m.y * h,
-          size *
-            0.19 *
-            clamp(m.age * 3 + 0.06) *
-            clamp((11 - m.age) / 3) *
-            m.strength,
-          7,
-          true,
-        ),
-      );
+      d.encounters
+        .slice(-8)
+        .forEach((m) =>
+          plant(
+            m.x * w,
+            m.y * h,
+            size *
+              (m.kind === "swipe" ? 0.073 : 0.19) *
+              (1 + 0.36 * m.echo) *
+              clamp(m.age * 3 + 0.06) *
+              clamp((11 - m.age) / 3) *
+              m.strength,
+            7,
+            true,
+          ),
+        );
       g.globalCompositeOperation = "lighter";
       for (let i = 0; i < 130 * budget * c.density; i++) {
         const x = w * rnd() + sin(i + t * 0.55) * 20,
@@ -300,7 +354,13 @@ export function organism(): World {
       const split = clamp(
         dir.surprise + (tip?.strength ?? 0) * Math.exp(-(tip?.age ?? 0) * 0.31),
       );
-      const contacts = touches.slice(-3);
+      const contacts = touches
+        .slice(-2)
+        .map((m) => ({
+          x: m.x * w,
+          y: m.y * h,
+          force: 0.86 * m.force * Math.exp(-(t - m.t)),
+        }));
       const R = Math.min(w, h) * (0.22 + 0.025 * dir.scale - 0.047 * split),
         rand = random(c.seed);
       const cx =
@@ -337,7 +397,7 @@ export function organism(): World {
       }
       const arms = Math.round(12 + c.complexity * 9);
       for (let i = 0; i < arms; i++) {
-        const angle = (i * tau) / arms + t * 0.076;
+        const angle = (i * tau) / arms + t * 0.076 + 0.48 * dir.response.swirl;
         const length =
           R *
           (0.98 +
@@ -346,12 +406,12 @@ export function organism(): World {
             a.kick * 0.19 +
             0.58 * dir.act[2] * sin(i * 2.4 + t));
         const shade = p[i % 5];
-        for (let j = 0; j < 6 * budget; j++) {
+        for (let j = 0; j < 4.5 * budget; j++) {
           g.strokeStyle = shade + (j ? "39" : "ab");
           g.lineWidth = j ? 0.7 : 1.3;
           g.beginPath();
-          for (let s = 0; s <= 70; s++) {
-            const f = s / 70,
+          for (let s = 0; s <= 48; s++) {
+            const f = s / 48,
               u =
                 angle +
                 0.6 * f * sin(f * 6 + i + t * 0.7) +
@@ -361,14 +421,11 @@ export function organism(): World {
             let x = cx + d * cos(u),
               y = cy + d * sin(u);
             for (const m of contacts) {
-              const k =
-                Math.exp(
-                  -Math.hypot(x - w * m.x, y - h * m.y) / R - (t - m.t),
-                ) *
-                0.86 *
-                m.force;
-              x += (m.x * w - x) * k;
-              y += (m.y * h - y) * k;
+              const dx = m.x - x,
+                dy = m.y - y;
+              const k = m.force / (1 + (2 * (dx * dx + dy * dy)) / (R * R));
+              x += dx * k;
+              y += dy * k;
             }
             g.lineTo(x, y);
             if (!j && s % 4 === 0) {
@@ -380,9 +437,9 @@ export function organism(): World {
         }
       }
       g.translate(cx, cy);
-      g.rotate(0.1 * t + dir.transformation);
+      g.rotate(0.1 * t + dir.transformation + dir.response.swirl * 1.25);
       for (let k = 0; k < 3; k++) {
-        const lines = Math.round((44 + 34 * c.density) * budget);
+        const lines = Math.round((22 + 19 * c.density) * budget);
         for (let j = 0; j < lines; j++) {
           const f = j / lines,
             rad =
@@ -391,16 +448,16 @@ export function organism(): World {
               (0.78 + f * 0.31) *
               (1 + 0.1 * a.bass + 0.18 * a.kick);
           g.strokeStyle =
-            p[(k + Math.floor(2 * f)) % 5] + (j % 10 ? "29" : "80");
+            p[(k + Math.floor(2 * f)) % 5] + (j % 8 ? "42" : "94");
           g.lineWidth = 0.8;
           g.beginPath();
-          for (let i = 0; i <= 256; i++) {
-            const u = (i * tau) / 256,
+          for (let i = 0; i <= 160; i++) {
+            const u = (i * tau) / 160,
               b = sin((5 + (c.seed % 4)) * u + t * 0.54 + k + f * 4);
             const r =
               rad *
               (1 +
-                (0.16 + 0.052 * dir.bloom) * b +
+                (0.13 + 0.09 * dir.bloom + 0.07 * dir.response.sustain) * b +
                 0.096 * cos(17 * u - t * 0.77 + f * 4) +
                 (0.029 + a.treble * 0.021) * sin(47 * u + f * 6 + t));
             g.lineTo(cos(u) * r, sin(u) * r);
@@ -416,7 +473,7 @@ export function organism(): World {
       }
       glow(g, 0, 0, R * (0.31 + a.energy * 0.12), p[0]);
       dot(g, 0, 0, R * 0.077, "white");
-      for (let i = 0; i < 1100 * budget * c.density; i++) {
+      for (let i = 0; i < 670 * budget * c.density; i++) {
         const d = R * (0.4 + rand() * 2.2),
           u = rand() * tau;
         dot(g, d * cos(u), d * sin(u), rand() * 1.23, p[i % 5] + "aa");

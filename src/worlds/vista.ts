@@ -20,6 +20,12 @@ export function vista({ ctx: g, w, h, p, t, d, a, c, touches, budget }: Frame) {
   g.save();
   g.translate(w * 0.5, 0);
   g.scale(h, h);
+  g.translate(0, 0.45);
+  g.rotate((0.13 * d.response.swirl + 0.037 * d.response.windX) * c.camera);
+  const zoom =
+    1 + 0.21 * d.response.sustain + 0.18 * Math.abs(d.response.swirl);
+  g.scale(zoom, zoom);
+  g.translate(0, -0.45);
   const sky = g.createLinearGradient(0, 0, 0, 1);
   sky.addColorStop(0, "#050421");
   sky.addColorStop(0.23, garden ? p[4] : "#51285d");
@@ -28,7 +34,7 @@ export function vista({ ctx: g, w, h, p, t, d, a, c, touches, budget }: Frame) {
   sky.addColorStop(0.81, "#0b081f");
   sky.addColorStop(1, "#060513");
   g.fillStyle = sky;
-  g.fillRect(-aspect, 0, 2 * aspect, 1);
+  g.fillRect(-aspect, -0.5, 2 * aspect, 2);
   const glow = g.createRadialGradient(x, y - 0.12, 0.08, x, y - 0.12, 0.46);
   glow.addColorStop(0, "#fff48da8");
   glow.addColorStop(1, "#ff708000");
@@ -46,7 +52,7 @@ export function vista({ ctx: g, w, h, p, t, d, a, c, touches, budget }: Frame) {
       r,
     );
   }
-  const sun = 0.133 + 0.019 * a.bass + 0.011 * a.kick;
+  const sun = 0.133 + 0.019 * a.bass + 0.011 * a.kick + 0.024 * d.response.echo;
   const heat = g.createLinearGradient(0, y - 0.24, 0, y + 0.02);
   heat.addColorStop(0, "#fffece");
   heat.addColorStop(1, garden ? "#f085d9" : "#ff7f43");

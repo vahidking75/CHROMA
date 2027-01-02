@@ -9,7 +9,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
   args: ["--no-sandbox", "--enable-unsafe-swiftshader"],
 });
-const fps = 60,
+const collection = process.env.COLLECTION;
+const fps = collection === "living" || collection === "nocturnes" ? 30 : 60,
   start = 12.33,
   beat = 60 / 116,
   frames = Math.round(32 * beat * fps);
@@ -18,8 +19,8 @@ try {
   await page.goto(process.env.DEV_URL || "http://localhost:3000");
   await page.waitForSelector("canvas[data-ready]");
   await page.evaluate(
-    async ({ start, frames, fps, beat }) => {
-      const { Studio } = await import("/src/engine.ts");
+    async ({ start, frames, fps, beat, collection }) => {
+      const { Studio, scenePalettes } = await import("/src/engine.ts");
       const { Music } = await import("/src/audio.ts");
       const { defaults } = await import("/src/model.ts");
       const music = new Music();
@@ -60,12 +61,71 @@ try {
         await times[i];
         const t = start + i / fps;
         music.el.currentTime = t;
-        c.style = Math.min(3, Math.floor((i / fps + 0.12) / (beat * 8)));
-        const local = i / fps / beat - c.style * 8;
-        if (local >= 3 && local < 3 + 1 / (fps * beat)) {
-          const x = [0.5, 0.24, 0.76, 0.5][c.style];
-          studio.pointer(1, x, 0.38, true);
-          studio.pointer(1, x, 0.38, false);
+        if (collection === "living") {
+          const u = i / fps / beat;
+          const j = Math.min(7, Math.floor(u / 4));
+          c.scene = [12, 10, 9, 13, 14, 15, 12, 11][j];
+          c.palette = scenePalettes[c.scene];
+          c.style = j === 6 ? 1 : 0;
+          const v = u % 4;
+          if ((j === 2 || j === 5) && v > 0.45 && v < 3.6) {
+            const a = (v - 0.45) * 2.1;
+            studio.pointer(
+              1,
+              0.5 + 0.23 * Math.cos(a),
+              0.44 + 0.29 * Math.sin(a),
+              true,
+            );
+          } else if (studio.active.has(1)) studio.pointer(1, 0, 0, false);
+        } else if (collection === "nocturnes") {
+          const beatTime = i / fps / beat;
+          const index = Math.min(3, Math.floor(beatTime / 8));
+          c.scene = [0, 2, 4, 6][index];
+          c.style = 3;
+          c.palette = scenePalettes[c.scene];
+          const u = beatTime % 8;
+          if (c.scene === 2) {
+            for (const [j, x] of [0.76, 0.215].entries()) {
+              if (u > 1.3 + 2 * j && u < 1.43 + 2 * j)
+                studio.pointer(3 + j, x, 0.56, true);
+              else if (studio.active.has(3 + j))
+                studio.pointer(3 + j, x, 0.56, false);
+            }
+          } else if (u > 1.4 && u < 6) {
+            const theta = (u - 1.4) * Math.PI * 0.49;
+            studio.pointer(
+              1,
+              0.5 + 0.17 * Math.cos(theta),
+              0.43 + 0.21 * Math.sin(theta),
+              true,
+            );
+          } else if (studio.active.has(1)) studio.pointer(1, 0.5, 0.4, false);
+        } else if (collection === "yes") {
+          const count = i / fps / beat;
+          const passage = Math.floor(count / 4);
+          c.scene = [0, 1, 2, 6, 7, 5, 4, 3][passage];
+          c.style = 2;
+          c.palette = scenePalettes[c.scene];
+          const local = count % 4;
+          if (local > 0.8 && local < 2.75) {
+            const angle = ((local - 0.8) * Math.PI * 2) / 1.9;
+            const r =
+              c.scene === 0 || c.scene === 4 || c.scene === 6 ? 0.15 : 0.064;
+            studio.pointer(
+              1,
+              0.49 + r * Math.cos(angle),
+              0.41 + 1.3 * r * Math.sin(angle),
+              true,
+            );
+          } else if (studio.active.has(1)) studio.pointer(1, 0.5, 0.4, false);
+        } else {
+          c.style = Math.min(3, Math.floor((i / fps + 0.12) / (beat * 8)));
+          const local = i / fps / beat - c.style * 8;
+          if (local >= 3 && local < 3 + 1 / (fps * beat)) {
+            const x = [0.5, 0.24, 0.76, 0.5][c.style];
+            studio.pointer(1, x, 0.38, true);
+            studio.pointer(1, x, 0.38, false);
+          }
         }
         studio.render(1000 * t);
         cancelAnimationFrame(studio.frame);
@@ -73,7 +133,7 @@ try {
         return canvas.toDataURL("image/jpeg", 0.956).split(",")[1];
       };
     },
-    { start, frames, fps, beat },
+    { start, frames, fps, beat, collection },
   );
   const length = frames / fps;
   const encoder = spawn(
@@ -114,7 +174,13 @@ try {
       "192k",
       "-movflags",
       "+faststart",
-      ".test-results/dance-film.mp4",
+      collection === "living"
+        ? ".test-results/living.mp4"
+        : collection === "nocturnes"
+          ? ".test-results/nocturnes.mp4"
+          : collection === "yes"
+            ? ".test-results/collection.mp4"
+            : ".test-results/dance-film.mp4",
     ],
     { stdio: ["pipe", "ignore", "inherit"] },
   );

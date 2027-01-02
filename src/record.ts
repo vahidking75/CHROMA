@@ -29,14 +29,14 @@ export async function record(
   if (!music.mix)
     throw Error("This browser cannot record a synchronized audio stream.");
   const stream = canvas.captureStream(30);
-  const audioTrack = music.mix.stream.getAudioTracks()[0].clone();
-  stream.addTrack(audioTrack);
-  const rec = new MediaRecorder(stream, {
-    mimeType: type,
-    videoBitsPerSecond: 6500000,
-  });
   let timer = 0;
   try {
+    const audioTrack = music.mix.stream.getAudioTracks()[0].clone();
+    stream.addTrack(audioTrack);
+    const rec = new MediaRecorder(stream, {
+      mimeType: type,
+      videoBitsPerSecond: 6500000,
+    });
     studio.locked = true;
     el.loop = false;
     const chunks: Blob[] = [];

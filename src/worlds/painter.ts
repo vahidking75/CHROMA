@@ -18,12 +18,13 @@ export function painting(): World {
   let last = "",
     step = -1,
     dried = -1;
+  const lastDab = new Map<number, number>();
   const drawn = new WeakSet<object>();
   return {
     draw({ ctx: g, w, h, c, a, p, t, d, touches, budget }) {
       const R = Math.min(w, h),
         etch = c.style === 1;
-      const id = [w, h, c.style, c.seed, c.palette, c.nature].join();
+      const id = [c.style, c.seed, c.palette, c.nature].join();
       const mark = Math.floor(d.motion * 1.5),
         rn = random(derived(c.seed, 194));
       const sky = etch ? "#e8decc" : "#f3e6cd";
@@ -46,10 +47,17 @@ export function painting(): World {
         const pigment = index % 5 === 0 ? p[0] : index % 3 === 0 ? p[4] : p[3];
         const width =
           R *
-          (at ? 0.071 : 0.041 + m() * 0.19) *
+          (at ? 0.058 * Math.sqrt(at[2] ?? 1) : 0.041 + m() * 0.19) *
           (1 + 0.26 * a.energy + 0.22 * a.kick);
         ink.save();
         ink.translate(X, Y);
+        if (at) {
+          ink.rotate(d.response.windX * 1.4 + d.response.swirl * 1.5);
+          ink.scale(
+            1 + 0.6 * Math.abs(d.response.windX),
+            1 + 0.6 * Math.abs(d.response.windY),
+          );
+        }
         if (etch) {
           ink.rotate(theta * 0.23 + side * 0.2);
           const len = width * (1 + m() * 1.8);
@@ -147,6 +155,20 @@ export function painting(): World {
           }
         }
       }
+      if (
+        last === id &&
+        step <= mark &&
+        (sheet.width !== w || sheet.height !== h)
+      ) {
+        // Preserve wet and dry marks across adaptive resizes.
+        const snapshot = document.createElement("canvas");
+        snapshot.width = w;
+        snapshot.height = h;
+        snapshot.getContext("2d")!.drawImage(sheet, 0, 0, w, h);
+        sheet.width = w;
+        sheet.height = h;
+        ink.drawImage(snapshot, 0, 0);
+      }
       if (last !== id || step > mark) {
         sheet.width = w;
         sheet.height = h;
@@ -190,17 +212,57 @@ export function painting(): World {
       for (const m of touches)
         if (!drawn.has(m)) {
           drawn.add(m);
-          wash(9000 + Math.floor(m.t * 40) + m.id, [m.x * w, m.y * h]);
+          const radius = R * (etch ? 0.005 : 0.014) * m.force;
+          if (m.fromX !== undefined && m.fromY !== undefined) {
+            ink.lineCap = "round";
+            for (let j = 0; j < 4; j++) {
+              ink.beginPath();
+              ink.moveTo(m.fromX * w, m.fromY * h);
+              ink.lineTo(m.x * w, m.y * h);
+              ink.lineWidth = Math.max(0.4, radius * (5 - j * 1.53));
+              ink.strokeStyle = p[Math.abs(m.id) % 5] + (j === 3 ? "9a" : "29");
+              ink.stroke();
+            }
+          }
+          if (
+            m.fromX === undefined ||
+            Math.floor(m.t * 9) !== lastDab.get(m.id)
+          ) {
+            wash(9000 + Math.floor(m.t * 40) + m.id, [
+              m.x * w,
+              m.y * h,
+              m.force,
+            ]);
+            lastDab.set(m.id, Math.floor(m.t * 9));
+            if (lastDab.size > 32) lastDab.delete(lastDab.keys().next().value!);
+          }
         }
       // A wet halo spreads past each contact point and dries into a permanent edge.
       for (const v of d.encounters)
-        if (v.age < 3) {
+        if (v.kind !== "circle" && v.age < 3) {
           const k = Math.floor(v.age * 10);
           if (k > 0 && k % 4 === 0 && !drawn.has(v)) {
             drawn.add(v);
             wash(v.seed, [w * v.x, h * v.y]);
           }
         }
+      for (const circle of d.encounters) {
+        if (circle.kind !== "circle" || drawn.has(circle)) continue;
+        drawn.add(circle);
+        const n = 6 + (circle.seed % 7);
+        for (let j = 0; j < n; j++) {
+          const angle = (j * tau) / n;
+          ink.save();
+          ink.translate(
+            w * circle.x + cos(angle) * R * circle.radius,
+            h * circle.y + sin(angle) * R * circle.radius,
+          );
+          ink.rotate(angle + circle.direction * 0.5);
+          ink.scale(0.42, 0.9);
+          wash(circle.seed + j, [0, 0]);
+          ink.restore();
+        }
+      }
       const zoom = 1 + 0.048 * c.camera * (1 + sin(t * 0.18));
       g.drawImage(
         sheet,

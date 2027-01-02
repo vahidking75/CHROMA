@@ -69,7 +69,7 @@ export function micro(): World {
         g.fill();
       };
       for (const v of d.encounters)
-        if (!births.has(v.seed)) {
+        if (v.kind !== "swipe" && !births.has(v.seed)) {
           births.add(v.seed);
           if (births.size > 256) births.delete(births.values().next().value!);
           const nearest = cells.reduce((b, f) =>
@@ -93,7 +93,9 @@ export function micro(): World {
           if (cells.length > 34) cells.splice(1, cells.length - 34);
         }
       carry += Math.min(0.12, dt);
-      const fields = d.encounters.slice(-4);
+      const fields = d.encounters.slice(-3);
+      if (d.response.ring && !fields.includes(d.response.ring))
+        fields.push(d.response.ring);
       while (carry >= 1 / 30) {
         carry -= 1 / 30;
         tick++;
@@ -122,8 +124,16 @@ export function micro(): World {
               y = m.y - b.y,
               l = hypot(x, y) + 0.01;
             const f = Math.exp(-m.age * 0.43 - l * 4) * m.strength * 0.002;
-            ax += ((x - y * m.direction) * f) / l;
-            ay += ((y + x * m.direction) * f) / l;
+            const attraction =
+              m.kind === "circle"
+                ? (l - m.radius) * 9
+                : m.kind === "swipe"
+                  ? -0.8
+                  : m.accent === "pulse"
+                    ? 1 - 2 * m.echo
+                    : 1;
+            ax += ((x * attraction - y * m.direction) * f) / l;
+            ay += ((y * attraction + x * m.direction) * f) / l;
           }
           b.u = clamp((b.u + ax) * 0.982, -0.048, 0.048);
           b.v = clamp((b.v + ay) * 0.982, -0.048, 0.048);
@@ -134,7 +144,7 @@ export function micro(): World {
           if (b.y < 0.06 || b.y > 0.92) b.v = (b.y < 0.5 ? 1 : -1) * 0.015;
         }
       }
-      g.globalCompositeOperation = "screen";
+      g.globalCompositeOperation = "lighter";
       for (let i = 0; i < 370 * budget * c.density; i++) {
         const z = root(),
           x = (root() + 0.033 * sin(t * 0.28 + i)) * w,
@@ -216,7 +226,9 @@ export function micro(): World {
         g.strokeStyle = col + "c8";
         g.lineWidth = Math.max(0.7, R * 0.011);
         g.stroke();
-        const n = faceted ? count * 3 : Math.ceil(9 + 9 * budget + R * 0.47);
+        const n = faceted
+          ? count * (R < 23 ? 1 : 3)
+          : Math.ceil(6 + 5 * budget + R * 0.35);
         for (let k = 0; k < n; k++) {
           const u = (k * TAU) / n,
             rr = edge(u);
@@ -246,10 +258,8 @@ export function micro(): World {
           g.stroke();
           g.restore();
         }
-        g.beginPath();
-        g.arc(0, 0, R * 0.84, 0, TAU);
-        g.clip();
-        for (let j = 0; j < Math.min(84, R * 0.92 + 6); j++) {
+
+        for (let j = 0; j < Math.min(60, R * 0.64 + 4); j++) {
           const u = j * 2.4 + t * 0.16,
             l = R * (0.11 + 0.73 * ((j * 0.347) % 1)),
             r = R * (0.014 + 0.066 * ((j * 0.451) % 1) ** 3);

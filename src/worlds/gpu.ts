@@ -23,6 +23,7 @@ export function liquid(gl: T.WebGLRenderer): World {
     }),
     back = front.clone();
   const uniforms = {
+    spin: { value: new T.Vector4() },
     direction: { value: new T.Vector4() },
     mode: { value: new T.Vector4() },
     profile: { value: new T.Vector4() },
@@ -95,6 +96,13 @@ export function liquid(gl: T.WebGLRenderer): World {
   return {
     draw(frame: Frame) {
       const { w, h, a, p, c, ctx, t, dt, touches, budget, d } = frame;
+      const { ring, swirl, echo } = d.response;
+      uniforms.spin.value.set(
+        ring?.x ?? 0.5,
+        1 - (ring?.y ?? 0.5),
+        swirl,
+        echo,
+      );
       uniforms.direction.value.set(
         d.transformation,
         d.focusX,

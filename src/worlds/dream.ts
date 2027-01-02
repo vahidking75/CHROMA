@@ -143,7 +143,8 @@ export function dream(gl: T.WebGLRenderer): World {
       const garden = c.style === 1;
       districts(frame);
 
-      const opening = d.act[3] * (c.reduced ? 0.12 : 1);
+      const opening =
+        (d.act[3] + 0.56 * d.response.sustain) * (c.reduced ? 0.12 : 1);
       steps.visible = !garden;
       mesh.visible = !garden;
       ground.scale.y = garden ? 0.13 : 1;
@@ -165,7 +166,9 @@ export function dream(gl: T.WebGLRenderer): World {
       );
       cam.lookAt(d.transformation * 3, garden ? 4 : 2.24, -12);
       cam.rotateZ(
-        (0.057 * Math.sin(drift) +
+        (0.38 * d.response.swirl +
+          0.14 * d.response.windX +
+          0.057 * Math.sin(drift) +
           0.38 * d.surprise * d.gravity +
           1.87 * d.act[2]) *
           c.camera,
@@ -207,7 +210,8 @@ export function dream(gl: T.WebGLRenderer): World {
             0.38 * opening +
             0.065 * Math.sin(t * 1.3 - i * 0.6) +
             0.1 * a.bass +
-            0.18 * a.kick,
+            0.18 * a.kick +
+            0.17 * d.response.echo,
         );
       });
       islands.count = Math.min(

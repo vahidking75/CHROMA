@@ -11,6 +11,13 @@ export const hints = [
   "Drag to unfold • Hold to split the sculpture",
   "Hold to feed • Bring two colonies together",
   "Tap a dancer for a flourish",
+  "Tap to grow a mushroom",
+  "Tap to open a portal",
+  "Tap to release a thought",
+  "Tap to summon a companion",
+  "Tap to plant a new organism",
+  "Hold to lift the city",
+  "Paint a stroke with each finger",
 ];
 export const palettes = [
   ["Solar Flare", "#ff481b", "#ffc776", "#ea385f", "#7354fa", "#53d7ea"],
@@ -23,13 +30,19 @@ export const palettes = [
   ["Verdigris", "#49c3ac", "#f8e7bb", "#cd7857", "#135357", "#75a1ac"],
   ["Pearl", "#ddd5c1", "#fff8ea", "#afa694", "#645f66", "#a59da4"],
   ["Wild rose", "#cd655d", "#f9dbac", "#e69378", "#713c61", "#668e89"],
+  ["Pelagic", "#78fff6", "#fff1cd", "#ff8c90", "#7655ef", "#53afff"],
+  ["Opaline", "#f55888", "#fffbb2", "#ffc244", "#6429b7", "#25ded7"],
+  ["Nocturne", "#e88f50", "#ffebc1", "#fa656f", "#503299", "#688fff"],
 ];
 export const defaults = {
+  mood: false,
+  chaos: 1,
   style: 0,
   nature: 0,
   surprise: 1,
   evolution: 1,
   discovery: false,
+  follow: false,
   scene: 0,
   palette: 0,
   seed: 42,
@@ -41,7 +54,10 @@ export const defaults = {
   fluidity: 1,
   vocal: 1,
   rhythm: 1,
-  syncOffset: 0,
+  webgpu: false,
+  rotation: 0,
+  fingers: "Auto",
+  pulseRate: 1,
   density: 1,
   camera: 1,
   touch: 1,
@@ -56,6 +72,8 @@ export const defaults = {
 };
 export type Config = typeof defaults;
 export const empty = {
+  snap: 0,
+  lift: 0,
   kick: 0,
   lowMid: 0,
   upperMid: 0,
@@ -101,6 +119,8 @@ export interface Touch {
   y: number;
   t: number;
   force: number;
+  fromX?: number;
+  fromY?: number;
   id: number;
 }
 export interface Frame {
@@ -117,6 +137,7 @@ export interface Frame {
   budget: number;
 }
 export interface World {
+  readonly backend?: string;
   draw(f: Frame): void;
   dispose?(): void;
 }

@@ -83,7 +83,8 @@ export function bassPulse(hits: BassHit[], time: number, tempo: number) {
 // Frame-index maps are useful for offline summaries but must not drive
 // real-time phase: a beat often lands between two analysis frames.
 export function lastBeatIndex(grid: readonly { time: number }[], time: number) {
-  let left = 0, right = grid.length;
+  let left = 0,
+    right = grid.length;
   while (left < right) {
     const mid = (left + right) >>> 1;
     if (grid[mid].time <= time + 1e-9) left = mid + 1;
@@ -91,9 +92,14 @@ export function lastBeatIndex(grid: readonly { time: number }[], time: number) {
   }
   return left - 1;
 }
-export function rhythmPhase(grid: readonly {time: number; down: boolean; accent: number}[], time: number, tempo: number) {
+export function rhythmPhase(
+  grid: readonly { time: number; down: boolean; accent: number }[],
+  time: number,
+  tempo: number,
+) {
   const index = lastBeatIndex(grid, time);
-  const tick = grid[index], next = grid[index + 1];
+  const tick = grid[index],
+    next = grid[index + 1];
   const period = tempo > 0 ? 60 / tempo : 0;
   // Do not fabricate regular beats across an untracked or silent region.
   if (!tick || !period) return { index, phase: 1, pulse: 0, down: 0 };
@@ -104,21 +110,48 @@ export function rhythmPhase(grid: readonly {time: number; down: boolean; accent:
   if (elapsed >= span) return { index, phase, pulse: 0, down: 0 };
   const attack = Math.min(0.012, span * 0.04);
   const u = Math.max(0, Math.min(1, elapsed / attack));
-  const pulse = (elapsed < attack ? u * u * (3 - 2 * u) : Math.exp(-(elapsed - attack) / Math.min(0.10, span * 0.22))) * (0.50 + 0.50 * clamp(tick.accent));
+  const pulse =
+    (elapsed < attack
+      ? u * u * (3 - 2 * u)
+      : Math.exp(-(elapsed - attack) / Math.min(0.1, span * 0.22))) *
+    (0.5 + 0.5 * clamp(tick.accent));
   return { index, phase, pulse, down: tick.down ? pulse : 0 };
 }
 // Device calibration is explicit; HTML media time is not guaranteed to have
 // identical latency semantics on every browser or Bluetooth output.
-export function visualSyncTime(mediaTime: number, offsetMs: number, duration: number) {
+export function visualSyncTime(
+  mediaTime: number,
+  offsetMs: number,
+  duration: number,
+) {
   const offset = Number.isFinite(offsetMs) ? clamp(offsetMs, -500, 500) : 0;
-  return Math.max(0, Math.min(Number.isFinite(duration) ? Math.max(0, duration) : Infinity, mediaTime + offset / 1000));
+  return Math.max(
+    0,
+    Math.min(
+      Number.isFinite(duration) ? Math.max(0, duration) : Infinity,
+      mediaTime + offset / 1000,
+    ),
+  );
 }
 // Strong, continuous musical motion without forcing camera movement in
 // reduced-motion/safety modes. World-specific bass accents remain separate.
-export function accentScale(beat: number, kick: number, scene: number, safe: boolean, reduced: boolean) {
-  const perScene = [0.082, 0.065, 0.045, 0.066, 0.032, 0.055, 0.071, 0.055, 0.025];
+export function accentScale(
+  beat: number,
+  kick: number,
+  scene: number,
+  safe: boolean,
+  reduced: boolean,
+) {
+  const perScene = [
+    0.082, 0.065, 0.045, 0.066, 0.032, 0.055, 0.071, 0.055, 0.025,
+  ];
   const weight = perScene[scene] ?? 0.045;
-  return 1 + weight * Math.max(clamp(kick, 0, 1.45), 0.7 * clamp(beat, 0, 1.45)) * (reduced ? 0 : safe ? 0.22 : 1);
+  return (
+    1 +
+    weight *
+      Math.max(clamp(kick, 0, 1.45), 0.7 * clamp(beat, 0, 1.45)) *
+      (reduced ? 0 : safe ? 0.22 : 1)
+  );
 }
 // Follow the media clock. Interpolate coarsely quantized readings for at
 // most 80 ms, then hold on buffer starvation. Seeks always re-anchor.
@@ -144,10 +177,36 @@ export class MediaClock {
         (raw === this.raw
           ? 0
           : error * (Math.abs(error) > 0.055 ? 0.58 : 0.16));
-      this.value = Math.max(this.value, Math.min(raw + 0.08, next));
+      // Retain interpolation on quantized clocks, but bound both early and
+      // late visual sampling even when the previous frame was expensive.
+      this.value = Math.max(
+        this.value,
+        raw - 0.01,
+        Math.min(raw + 0.018, next),
+      );
     }
     this.stamp = now;
     this.raw = raw;
     return this.value;
   }
+}
+
+export function presentationTime(
+  media: number,
+  offset: number,
+  duration: number,
+  capturing: boolean,
+) {
+  return visualSyncTime(media, capturing ? 0 : offset, duration);
+}
+// Compare two readings of the same AudioContext clock. Project the output
+// position to now before subtracting. This is queue depth, not media latency.
+export function outputQueue(context: AudioContext, now = performance.now()) {
+  const t = context.getOutputTimestamp?.();
+  if (!t?.contextTime || !t.performanceTime || context.state !== "running")
+    return;
+  const elapsed = now - t.performanceTime;
+  if (elapsed < 0 || elapsed > 200) return;
+  const ms = (context.currentTime - t.contextTime) * 1000 - elapsed;
+  if (ms >= 0 && ms < 1000) return Math.round(ms);
 }

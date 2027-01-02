@@ -1,6 +1,6 @@
 {
   "name": "chroma",
-  "version": "0.2.1",
+  "version": "0.5.0",
   "description": "Local generative music visualization studio",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
@@ -20,6 +20,7 @@
     "fft.js": "^4.0.4",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.98.0",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0"

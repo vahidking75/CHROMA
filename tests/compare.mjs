@@ -71,8 +71,11 @@ try {
       return can.toDataURL("image/jpeg", 0.94).split(",")[1];
     };
   });
-  for (let i = 0; i < 9; i++)
-    for (let j = 0; j < (i === 8 ? 4 : 2); j++) {
+  const counts = await page.evaluate(async () =>
+    (await import("/src/genome.ts")).families.map((f) => f.styles.length),
+  );
+  for (const [i, count] of counts.entries())
+    for (let j = 0; j < count; j++) {
       const values = [];
       for (const [seed, time] of [
         [42, 1.65],

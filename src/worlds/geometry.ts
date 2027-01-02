@@ -83,6 +83,8 @@ export function geometry(gl?: T.WebGLRenderer): World {
       const drag = d.encounters.at(-1),
         touch = drag ? Math.exp(-drag.age * 0.43) * drag.strength : 0;
       const twist =
+        0.62 * d.response.windY +
+        1.25 * d.response.swirl +
         0.36 * sin(d.motion * 0.35) +
         0.51 * d.transformation +
         0.28 * a.voice +
@@ -90,7 +92,8 @@ export function geometry(gl?: T.WebGLRenderer): World {
       group.rotation.set(
         0.28 * sin(d.motion * 0.29) + 0.21 + touch * ((drag?.y ?? 0.5) - 0.5),
         0.47 * cos(t * 0.26) + d.transformation * 0.47 + 0.31 * touch,
-        sin(t * 0.14) * 0.63 +
+        0.56 * d.response.windX +
+          sin(t * 0.14) * 0.63 +
           d.g.root * 0.42 +
           touch * ((drag?.x ?? 0.5) - 0.5),
       );
@@ -154,7 +157,11 @@ export function geometry(gl?: T.WebGLRenderer): World {
           normal.applyAxisAngle(tangent, hinge);
           const fragment =
             Math.max(0, cos(u * 3 + t * 0.7 + band)) ** 5 *
-            (d.surprise + d.act[2] * 1.32 + touch * 0.6);
+            (d.surprise +
+              d.act[2] * 1.32 +
+              touch * 0.6 +
+              0.8 * d.response.sustain +
+              0.36 * d.response.echo);
           const length = thin
             ? 0.17
             : loom

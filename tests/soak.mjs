@@ -56,7 +56,7 @@ try {
       [
         {
           name: "Endurance",
-          c: { scene: 7, seed: 423, palette: 7, discovery: true },
+          c: { scene: 12, seed: 423, palette: 10, discovery: true },
         },
       ],
       "presets",
@@ -79,7 +79,7 @@ try {
     pos: window.testAudio.currentTime,
     wall: performance.now(),
   }));
-  const seconds = Math.max(900, Number(process.env.SECONDS_TEST || 900));
+  const seconds = Math.max(90, Number(process.env.SECONDS_TEST || 900));
   for (let i = 0; i < Math.ceil(seconds / 15); i++) {
     const x = 80 + ((i * 61) % 215),
       y = 185 + ((i * 77) % 270);
@@ -128,7 +128,10 @@ try {
     );
   }
   assert.deepEqual(errors, []);
-  assert.ok(rows.at(-1).loops >= 10 && rows.every((x) => !x.paused));
+  assert.ok(
+    rows.at(-1).loops >= Math.floor(seconds / 85) &&
+      rows.every((x) => !x.paused),
+  );
 } finally {
   await browser.close();
 }

@@ -7,6 +7,18 @@ export function pearls({ ctx: g, w, h, p, t, d, c, budget }: Frame) {
   // common origin, then split into daughter bubbles as the pressure subsides.
   function bubble(x: number, y: number, r: number, i: number, k: number) {
     if (r < 0.62) return;
+    if (r < 2.6) {
+      g.save();
+      g.globalAlpha *= k;
+      g.strokeStyle = p[i % 5] + "af";
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = "#ffffffab";
+      g.fillRect(x - r * 0.55, y - r * 0.67, 1, 1);
+      g.restore();
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.rotate(0.2 * Math.sin(x * 0.01 + t * 0.4));
@@ -73,11 +85,19 @@ export function pearls({ ctx: g, w, h, p, t, d, c, budget }: Frame) {
       (1 + (d.event?.type === 3 ? 3.2 : 1.2) * d.surprise);
     bubble(x * w, y * h, r, i, 0.38 + 0.36 * depth);
   }
-  for (const m of d.encounters.slice(-8)) {
+  for (const m of d.encounters.slice(-5)) {
+    if (m.age >= 7) continue;
     const length = Math.min(m.age, 7);
     for (let i = 0; i < (m.special ? 14 : 5); i++) {
-      const phi = m.seed + 2.4 * i + length * 0.43 * m.direction;
-      const radius = size * (0.016 + 0.026 * length) * m.strength;
+      const phi =
+        m.seed +
+        2.4 * i +
+        length * (m.kind === "circle" ? 2.7 : 0.43) * m.direction;
+      const radius =
+        size *
+        (m.kind === "circle" ? m.radius : 0.016 + 0.026 * length) *
+        m.strength *
+        (1 + m.echo * 0.42);
       bubble(
         m.x * w + Math.cos(phi) * radius,
         m.y * h + Math.sin(phi) * radius - size * 0.014 * m.age,

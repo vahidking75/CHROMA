@@ -26,7 +26,6 @@ main {
 main {
   position: relative;
   isolation: isolate;
-  user-select: none;
 }
 button,
 a,
@@ -97,6 +96,10 @@ svg {
   width: 100%;
   height: 100%;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: contain;
   cursor: crosshair;
 }
 .guides {
@@ -1232,7 +1235,7 @@ video {
 }
 
 .stage:has(canvas:not([data-ready])) {
-  background: #040406 url(/release-0.2/0.jpg) center/cover no-repeat;
+  background: #040406 url(/release-0.5/0.jpg) center/cover no-repeat;
 }
 .stage canvas:not([data-ready]) {
   opacity: 0;
@@ -1723,4 +1726,102 @@ video {
   .danceBar ~ .toast {
     top: 134px;
   }
+}
+.variations:not(.dancers) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.variations:not(.dancers) button {
+  gap: 8px;
+  font-size: 12px;
+  position: relative;
+  min-width: 0;
+}
+.variations:not(.dancers) svg {
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  margin: 0;
+  background: #231c24;
+  border-radius: 50%;
+}
+.guideLink {
+  gap: 8px;
+  color: #ff986c;
+  font-size: 14px;
+  padding: 4px 0 15px;
+}
+.guideLink svg {
+  width: 18px;
+}
+.guideHero {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 13px;
+  color: #cbcad5;
+  padding: 4px 0 18px;
+}
+.guideHero img {
+  width: 100px;
+  aspect-ratio: 1.52;
+  border-radius: 11px;
+  object-fit: cover;
+}
+.guideHero strong {
+  display: block;
+  font: 600 21px var(--display);
+  color: white;
+}
+.playGuide section {
+  display: flex;
+  padding: 15px 0;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.playGuide section svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: #ff8e62;
+}
+.playGuide section p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+  color: #cac9d1;
+}
+@media (max-width: 780px) {
+  .variations:not(.dancers) button {
+    flex-direction: column;
+    font-size: 11px;
+    padding-bottom: 8px;
+  }
+  .variations:not(.dancers) button img {
+    width: 100%;
+    height: 56px;
+  }
+  .variations:not(.dancers) svg {
+    display: none;
+  }
+  .title button:first-child {
+    min-width: 0;
+  }
+  .title .icon {
+    flex-shrink: 0;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .title .guideButton {
+    display: none;
+  }
+}
+.syncDot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 7px;
 }

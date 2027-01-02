@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { isCurrentReport } from "../src/analysis";
 test("versioned demo is schema compatible and identical to original", () => {
   const original = readFileSync("public/demo.json");
-  const versioned = readFileSync("public/release-0.2/demo.json");
+  const versioned = readFileSync("public/release-0.4/demo.json");
   assert.deepEqual(versioned, original);
   const current = JSON.parse(original.toString());
   assert.equal(isCurrentReport(current), true);

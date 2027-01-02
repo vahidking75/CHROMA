@@ -26,10 +26,20 @@ function moth(
   p: string[],
   rare: boolean,
 ) {
+  if (r < 0.36) return;
   g.save();
   g.translate(x, y);
   g.rotate(sin(phase * 0.36) * 0.4);
   g.scale(r, r);
+  if (r < 14 && !rare) {
+    const reach = 0.7 + 0.29 * sin(phase * 2.2);
+    for (const dir of [-1, 1]) {
+      oval(g, dir * 0.76 * reach, -0.36, reach * 0.95, 0.44, p[1], -0.62 * dir);
+      oval(g, dir * 0.51 * reach, 0.41, 0.41 * reach, 0.57, p[0], -0.52 * dir);
+    }
+    g.restore();
+    return;
+  }
   for (const dir of [-1, 1]) {
     g.save();
     g.scale(dir * (0.62 + 0.35 * sin(phase * 2.2)), 1);
@@ -79,7 +89,11 @@ export function flight({ d, a, w, h, c }: Frame) {
     0.5 + 0.34 * sin(d.motion * 0.36 + d.g.root) + 0.09 * d.transformation;
   const y = 0.4 + 0.15 * cos(d.motion * 0.71) + 0.05 * d.closeness;
   return {
-    x: w * (x + ((target?.x ?? x) - x) * k),
+    x:
+      w *
+      (x +
+        ((target?.x ?? x) - x) * k +
+        0.16 * d.response.swirl * cos((tau * d.steps) / 4)),
     y: h * (y + ((target?.y ?? y) - y) * k) - a.voice * Math.min(w, h) * 0.09,
   };
 }
@@ -163,11 +177,11 @@ export function pollinate(f: Frame) {
     p,
     d.act[3] > 0.3,
   );
-  for (const v of d.encounters) {
+  for (const v of d.encounters.slice(-6)) {
     const s =
       v.strength * size * 0.026 * clamp(v.age) * clamp((12 - v.age) / 4);
     if (!s) continue;
-    for (let i = 0; i < (v.special ? 6 : 2); i++) {
+    for (let i = 0; i < (v.special ? 4 : 1); i++) {
       const u = i * 2.39 + v.age * 0.58 + v.seed;
       const x = w * v.x + cos(u) * v.age * s * 0.7,
         y = h * v.y - v.age * s * 1.7 + sin(u) * s * 2;
@@ -233,7 +247,7 @@ export function medusa(f: Frame) {
     g.save();
     g.translate(x, y);
     g.rotate(0.13 * sin(phase * 0.43) + d.transformation * 0.24);
-    const count = small ? 13 : Math.round(28 + 22 * budget * c.density);
+    const count = small ? 9 : Math.round(21 + 16 * budget * c.density);
     for (let j = 0; j < count; j++) {
       const u = (tau * j) / count,
         X = cos(u) * r * 0.83;
@@ -245,13 +259,19 @@ export function medusa(f: Frame) {
           0.6 * d.closeness +
           0.63 * d.act[2]);
       g.beginPath();
-      for (let k = 0; k <= 58; k++) {
-        const z = k / 58;
+      const segments = small ? 22 : 40;
+      for (let k = 0; k <= segments; k++) {
+        const z = k / segments;
         const drift =
           z ** 1.5 *
           (0.48 * sin(phase + u + z * 6) + 0.38 * sin(phase * 0.61 + z * 4));
         const px =
-          X * (1 - z * 0.53) + r * drift + 0.036 * r * sin(k * 0.8 + u + t);
+          X * (1 - z * 0.53) +
+          r *
+            (drift +
+              z *
+                (d.response.windX + 0.56 * d.response.swirl * sin(z * 6 + t))) +
+          0.036 * r * sin(k * 0.8 + u + t);
         const py = l * z + 0.12 * r * sin(u) - 0.04 * r * pulse;
         g.lineTo(px, py);
         if (k % 8 === 0) {
@@ -290,7 +310,7 @@ export function medusa(f: Frame) {
     g.quadraticCurveTo(0, r * 0.31, -r, 0);
     g.fillStyle = glass;
     g.fill();
-    const ribs = small ? 30 : 86;
+    const ribs = small ? 14 : 58;
     for (let j = 0; j <= ribs; j++) {
       const u = (Math.PI * j) / ribs;
       const X = r * cos(u),

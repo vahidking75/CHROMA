@@ -31,7 +31,7 @@ try {
   await click("Forward 10 seconds");
   await click("Play");
   for (const i of process.argv.slice(2)) {
-    await page.locator(".strip button").nth(+i).click();
+    await page.locator('.strip [data-world="' + i + '"]').click();
     await page.waitForTimeout(1800);
     await page.evaluate(() => (window.times = []));
     if (i === "8" && process.env.SWITCH) {

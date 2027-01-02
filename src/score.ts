@@ -58,8 +58,25 @@ function rhythm(d: Data) {
         best = val;
       }
     }
-    const confidence =
-      clamp((best - 0.34) * 1.25) * clamp((contrast - 1.8) / 1.4);
+    const prior = (60 * fps) / (d.bpm || 110);
+    const nearby = (n: number) =>
+      Math.max(
+        score(Math.round(n)),
+        score(Math.round(n) - 1),
+        score(Math.round(n) + 1),
+      );
+    const cycle = d.bpm
+      ? Math.max(nearby(2 * prior), nearby(3 * prior), nearby(4 * prior))
+      : 0;
+    const consistent =
+      !!d.bpm &&
+      cycle > 0.4 &&
+      contrast > 2.1 &&
+      (nearby(prior) > 0.32 || cycle > nearby(lag) * 1.17);
+    const confidence = Math.max(
+      consistent ? clamp((cycle - 0.22) * 1.3) : 0,
+      clamp((best - 0.34) * 1.25) * clamp((contrast - 1.8) / 1.4),
+    );
     const offset = clamp(
       (0.5 * (score(lag - 1) - score(lag + 1))) /
         (score(lag - 1) + score(lag + 1) - 2 * score(lag) || 1),
@@ -68,8 +85,11 @@ function rhythm(d: Data) {
     );
     const local = Math.round((fps * 60) / (lag + offset));
     const bpm =
-      confidence > 0.3 && right - left > fps * 3
-        ? Math.abs(local - d.bpm) <= 2
+      confidence > 0.3 &&
+      right - left > fps * 3 &&
+      avg(d.energy, k, k + span) > 0.035
+        ? (consistent && best < 0.84 && cycle > nearby(lag) * 1.12) ||
+          Math.abs(local - d.bpm) <= 2
           ? d.bpm
           : local
         : 0;
